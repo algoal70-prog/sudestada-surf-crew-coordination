@@ -50,7 +50,7 @@ function PublicHome() {
               <h1 className="mt-6 max-w-4xl font-display text-[clamp(3.5rem,13vw,8.5rem)] font-semibold uppercase leading-[0.83] tracking-[-0.055em]">El mar<br />nos mueve.</h1>
               <p className="mt-7 max-w-xl text-base leading-relaxed text-sidebar-foreground/75 sm:text-lg">Surf para grupos, familias y primeras veces. Preparamos el equipo, la cuadrilla y cada detalle para que solo tengas que venir con ganas.</p>
               <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row">
-                <Button asChild size="lg" className="h-13 rounded-xl bg-sidebar-primary px-5 text-sidebar-primary-foreground hover:bg-sidebar-primary/90"><Link to="/auth">Gestionar mi grupo <ArrowRight className="size-4" /></Link></Button>
+                <Button asChild size="lg" className="h-13 rounded-xl bg-sidebar-primary px-5 text-sidebar-primary-foreground hover:bg-sidebar-primary/90"><Link to="/auth">Seguí tu propuesta <ArrowRight className="size-4" /></Link></Button>
                 <Button asChild size="lg" variant="outline" className="h-13 rounded-xl border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><a href="#disciplinas">Ver disciplinas <ChevronDown className="size-4" /></a></Button>
               </div>
             </div>

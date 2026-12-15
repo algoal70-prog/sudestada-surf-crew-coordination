@@ -186,7 +186,7 @@ export function AppShell() {
         ) : null}
         {error ? (
           <div className="border-b bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            No se pudo conectar con la base: {error}. Revisá que hayas ejecutado el esquema SQL.
+            No pudimos cargar los datos. Revisá tu conexión y volvé a intentar; si sigue, avisale a coordinación.
           </div>
         ) : null}
         <main className="mx-auto w-full max-w-[1500px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">

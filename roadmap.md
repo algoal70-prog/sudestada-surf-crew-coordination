@@ -18,3 +18,4 @@
 - [x] Probar concurrencia, rollback, comandos repetidos o modificados y revisiones desactualizadas.
 - [x] Conciliar informes y CSV, incluidos indicadores sin datos aplicables.
 - [x] Verificar a 360 px el sitio público, el portal del responsable y la jornada del profe, además del caso de dominio con reintento.
+- [x] Aplicar tono en voseo para grupos, mensajes con acción sugerida y lectura operativa diferenciada para equipo y cuadrilla.

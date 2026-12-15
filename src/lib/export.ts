@@ -46,7 +46,7 @@ export function shareOrderByWhatsApp(order: Order, group: Group | undefined, sea
     `⏰ ${order.startTime} a ${order.endTime} hs`,
     `🏄 ${orderActivity(order)} · ${order.participants} ${order.participants === 1 ? "integrante" : "integrantes"} · ${order.blocks} ${order.blocks === 1 ? "bloque" : "bloques"}`,
     `📍 ${order.meetingPoint}`,
-    `🌊 ${seaStatusLabels[sea]}${order.status === "en_alerta" ? ". La jornada está en alerta: coordinamos la reprogramación sin costo." : ""}`,
+    `🌊 ${seaStatusLabels[sea]}${order.status === "en_alerta" ? ". El mar no acompaña para esta jornada: elegí otra fecha y la reprogramamos sin costo." : ""}`,
     "Ante cualquier duda, respondé este mensaje.",
   ].join("\n");
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");

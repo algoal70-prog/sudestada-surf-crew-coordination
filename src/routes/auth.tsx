@@ -30,7 +30,7 @@ function AuthPage() {
     try {
       await signIn(email, password);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No pudimos iniciar sesión");
+      toast.error(error instanceof Error ? error.message : "No pudimos ingresar. Revisá el email y la contraseña, y volvé a intentar.");
     } finally {
       setSubmitting(false);
     }

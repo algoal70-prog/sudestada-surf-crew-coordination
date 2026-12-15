@@ -63,7 +63,7 @@ function DashboardPage() {
     const open = data.proposals.filter((item) => isLatestVersion(item, data.proposals) && ["presupuestada", "aprobada_sin_sena", "cambios_pedidos", "solicitud"].includes(getProposalStatus(item, now)));
     return (
       <div className="animate-rise-in">
-        <PageHeader eyebrow="Seguimiento de tu grupo" title={`Hola, ${firstName}`} description="Tus presupuestos, tus órdenes y la lista de integrantes." />
+        <PageHeader eyebrow="Seguimiento de tu grupo" title={`Hola, ${firstName}`} description="Revisá tu presupuesto, prepará la lista y dejá todo listo para disfrutar la jornada." />
         {open.length ? <div className="mb-8 grid gap-3 lg:grid-cols-2">{open.map((proposal) => <Link key={proposal.id} to="/propuestas/$id" params={{ id: proposal.id }} className="group block rounded-2xl border bg-card p-4 shadow-soft"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{proposal.activity} · {proposal.participants} integrantes</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(proposal.requestedDate)} · {proposal.shift}</p></div><StatusBadge status={getProposalStatus(proposal, now)} kind="proposal" /></div><p className="mt-3 flex items-center justify-between font-display text-2xl font-semibold">{currency.format(proposal.total)}<ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" /></p></Link>)}</div> : null}
         <h2 className="mb-3 font-display text-2xl font-semibold uppercase">Tus órdenes</h2>
         {cards()}

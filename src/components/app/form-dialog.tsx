@@ -48,7 +48,7 @@ export function FormDialog({
       toast.success(success);
       setOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar");
+      toast.error(error instanceof Error ? error.message : "No pudimos guardar. Revisá los datos y volvé a intentar.");
     } finally {
       setSaving(false);
     }
@@ -78,6 +78,6 @@ export async function act(action: () => Promise<unknown>, success: string) {
     await action();
     toast.success(success);
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : "No se pudo completar");
+    toast.error(error instanceof Error ? error.message : "No pudimos completar la acción. Revisá los datos y volvé a intentar.");
   }
 }

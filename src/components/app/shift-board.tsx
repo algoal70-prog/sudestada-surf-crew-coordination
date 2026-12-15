@@ -47,9 +47,9 @@ export function ShiftBoard({
                 </div>
                 <span className="inline-flex w-fit rounded-full border border-sidebar-border bg-sidebar-accent px-2.5 py-1 text-[11px] font-semibold text-sidebar-foreground">{seaStatusLabels[getSeaStatus(slot, reports)]}</span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-sidebar-foreground/65">
-                <span>{orders.length} {orders.length === 1 ? "orden" : "órdenes"}</span>
-                <span className="flex items-center gap-1"><Users className="size-3.5" /> {participants} en el agua</span>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-sidebar-accent/45 px-3 py-2"><p className="font-display text-3xl font-semibold leading-none text-sidebar-foreground">{orders.length}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-sidebar-foreground/60">{orders.length === 1 ? "Orden" : "Órdenes"}</p></div>
+                <div className="rounded-lg bg-sidebar-accent/45 px-3 py-2"><p className="flex items-center gap-2 font-display text-3xl font-semibold leading-none text-sidebar-primary"><Users className="size-4" />{participants}</p><p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-sidebar-foreground/60">En el agua</p></div>
               </div>
               <p className="mt-2 text-xs italic leading-relaxed text-sidebar-foreground/70">{report?.notes ?? "Esperando el parte de coordinación."}</p>
               {coordination ? <div className="mt-3 [&_button]:border-sidebar-border [&_button]:bg-sidebar-accent [&_button]:text-sidebar-foreground hover:[&_button]:bg-sidebar-primary hover:[&_button]:text-sidebar-primary-foreground"><SeaShiftDialog date={slot.date} shift={slot.shift} label="Actualizar parte" /></div> : null}

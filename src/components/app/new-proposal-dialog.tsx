@@ -12,6 +12,13 @@ import { ACTIVITY_RULES, addDays, calculateBudget, getBlockSchedule, getCrewRequ
 import { currency } from "@/lib/format";
 import { ACTIVITIES, GROUP_KINDS, type Activity, type Group, type Proposal, type Shift } from "@/types";
 
+function withGuidance(error: string) {
+  if (error.includes("integrantes")) return `${error}. Ajustá la cantidad o elegí otra disciplina.`;
+  if (error.toLowerCase().includes("edad")) return `${error}. Corregí las edades o elegí otra disciplina.`;
+  if (error.includes("bloques")) return `${error}. Elegí entre 1 y 3 bloques.`;
+  return error;
+}
+
 /** Carga una solicitud nueva o, con `base`, emite una nueva versión del presupuesto. */
 export function NewProposalDialog({ base }: { base?: Proposal }) {
   const { data, createProposal, createProposalVersion } = useOperations();
@@ -65,8 +72,8 @@ export function NewProposalDialog({ base }: { base?: Proposal }) {
     <FormDialog
       wide
       trigger={base ? <Button variant="outline" className="w-full rounded-xl"><CopyPlus className="size-4" /> Nueva versión</Button> : <Button className="rounded-xl"><Plus className="size-4" /> Nueva solicitud</Button>}
-      title={base ? `Nueva versión · ${base.code}` : "Nueva solicitud"}
-      description={base ? "La versión anterior queda reemplazada: solo se aprueba la última." : "Cargá el pedido del grupo. El presupuesto se calcula por integrante y por bloque."}
+      title={base ? `Nueva versión · ${base.code}` : "Armá la propuesta para tu grupo"}
+      description={base ? "La versión anterior queda reemplazada: solo se aprueba la última." : "Contanos quiénes vienen y qué quieren hacer. El presupuesto se calcula por integrante y por bloque."}
       submitLabel={base ? "Emitir nueva versión" : "Guardar solicitud"}
       success={base ? "Nueva versión presupuestada" : "Solicitud registrada"}
       disabled={!valid}
@@ -110,7 +117,7 @@ export function NewProposalDialog({ base }: { base?: Proposal }) {
       </div>
       <Field label="Notas del pedido"><Textarea value={form.notes} onChange={(event) => update("notes", event.target.value)} placeholder="Experiencia, necesidades especiales…" /></Field>
       {errors.length ? (
-        <ul className="space-y-1 rounded-2xl bg-warning-soft p-4 text-xs font-medium">{errors.map((error) => <li key={error}>{error}</li>)}</ul>
+        <ul className="space-y-1 rounded-2xl bg-warning-soft p-4 text-xs font-medium">{errors.map((error) => <li key={error}>{withGuidance(error)}</li>)}</ul>
       ) : budget && crew ? (
         <div className="rounded-2xl bg-secondary p-4 text-secondary-foreground">
           <div className="flex items-center justify-between gap-3">
