@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+
+- Sudestada uses a TanStack Start client application with an owner-managed Supabase project and a clearly labeled local demo adapter; keep business rules in `src/lib/business.ts` and database integrity in `database/schema.sql` so both paths enforce the same finite-resource and financial rules.

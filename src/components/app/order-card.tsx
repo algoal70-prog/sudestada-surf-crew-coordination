@@ -6,7 +6,7 @@ import { getOrderShortages } from "@/lib/business";
 import { formatDate } from "@/lib/format";
 import type { Group, OperationsData, Order } from "@/types";
 
-export function OrderCard({ order, group, data }: { order: Order; group?: Group; data: OperationsData }) {
+export function OrderCard({ order, group, data, showResources = true }: { order: Order; group: Group | undefined; data: OperationsData; showResources?: boolean }) {
   const shortages = getOrderShortages(order, data);
   const day = new Date(`${order.date}T12:00:00-03:00`);
   const dayNumber = new Intl.DateTimeFormat("es-AR", { day: "2-digit", timeZone: "America/Argentina/Buenos_Aires" }).format(day);
@@ -38,11 +38,11 @@ export function OrderCard({ order, group, data }: { order: Order; group?: Group;
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
             <StatusBadge status={order.status} />
             <StatusBadge status={order.seaStatus} />
-            {shortages.length > 0 && !["liquidada", "rendida", "realizada"].includes(order.status) ? (
+            {showResources ? (shortages.length > 0 && !["liquidada", "rendida", "realizada"].includes(order.status) ? (
               <span className="ml-auto flex items-center gap-1 text-[10px] font-medium text-warning"><AlertTriangle className="size-3.5" />{shortages[0]}</span>
             ) : (
               <span className="ml-auto text-[10px] font-medium text-success">Recursos completos</span>
-            )}
+            )) : <span className="ml-auto text-[10px] font-medium text-muted-foreground">{order.shift}</span>}
           </div>
         </CardContent>
       </Card>

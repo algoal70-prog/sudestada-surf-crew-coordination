@@ -65,7 +65,10 @@ export function getCollected(orderId: string, movements: Movement[]) {
 }
 
 export function getBalance(order: Order, movements: Movement[]) {
-  return Math.max(0, order.total - getCollected(order.id, movements));
+  const adjustments = movements
+    .filter((movement) => movement.orderId === order.id && movement.type === "ajuste")
+    .reduce((sum, movement) => sum + (movement.direction === "entrada" ? movement.amount : -movement.amount), 0);
+  return Math.max(0, order.total - getCollected(order.id, movements) - adjustments);
 }
 
 export function getOrderShortages(

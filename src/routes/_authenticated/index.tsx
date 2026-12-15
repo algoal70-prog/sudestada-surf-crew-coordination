@@ -58,7 +58,7 @@ function DashboardPage() {
           <StatCard label="Próxima salida" value={nextOrder ? formatDate(nextOrder.date, { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" }) : "—"} detail={nextOrder?.startTime ?? "Sin asignaciones"} icon={<Waves className="size-4" />} />
           <StatCard label="Por liquidar" value={currency.format(unsettled)} detail="Antes de gastos" icon={<CircleDollarSign className="size-4" />} tone="success" />
         </div>
-        <div className="mt-6 grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} />)}</div>
+        <div className="mt-6 grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} showResources={false} />)}</div>
       </div>
     );
   }
@@ -72,7 +72,7 @@ function DashboardPage() {
           <StatCard label="Jornadas" value={String(data.orders.length)} detail="De tus grupos" icon={<CalendarDays className="size-4" />} />
         </div>
         <h2 className="mb-3 mt-8 font-display text-2xl font-semibold uppercase">Tus próximas jornadas</h2>
-        <div className="grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} />)}</div>
+        <div className="grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} showResources={false} />)}</div>
       </div>
     );
   }

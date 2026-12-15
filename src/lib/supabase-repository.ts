@@ -51,7 +51,8 @@ const tableNames: Record<keyof OperationsData, string> = {
 };
 
 export async function fetchOperations(profile: Profile): Promise<OperationsData> {
-  if (!supabase) throw new Error("Supabase no está configurado");
+  const client = supabase;
+  if (!client) throw new Error("Supabase no está configurado");
   const result: OperationsData = {
     groups: [],
     proposals: [],
@@ -66,7 +67,7 @@ export async function fetchOperations(profile: Profile): Promise<OperationsData>
   };
   const rows = await Promise.all(
     tablesByRole[profile.role].map(async (key) => {
-      const { data, error } = await supabase.from(tableNames[key]).select("*");
+      const { data, error } = await client.from(tableNames[key]).select("*");
       if (error) throw new Error(`${tableNames[key]}: ${error.message}`);
       return [key, data] as const;
     }),

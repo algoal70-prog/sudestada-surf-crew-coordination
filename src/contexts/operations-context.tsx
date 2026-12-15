@@ -340,6 +340,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
         amount: assignment.amount,
         direction: "salida",
         method: "Interno",
+        recipientId: member?.profileId ?? null,
         date: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };

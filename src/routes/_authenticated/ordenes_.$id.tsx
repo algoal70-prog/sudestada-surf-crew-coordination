@@ -27,7 +27,7 @@ import { downloadOrderCalendar, shareOrderByWhatsApp } from "@/lib/export";
 import { pageHead } from "@/lib/head";
 import type { OrderStatus } from "@/types";
 
-export const Route = createFileRoute("/_authenticated/ordenes/$id")({
+export const Route = createFileRoute("/_authenticated/ordenes_/$id")({
   component: OrderDetailPage,
   head: () => pageHead("Orden de jornada", "Preparación, recursos, integrantes, mar, cobranzas y liquidación de una jornada de surf."),
 });
@@ -74,7 +74,7 @@ function OrderDetailPage() {
   async function allocate() {
     setWorking(true);
     try {
-      const result = await allocateOrder(order.id);
+      const result = await allocateOrder(id);
       if (result.length) toast.warning(`Asignación parcial: faltan ${result.join(", ")}`);
       else toast.success("Equipo y cuadrilla completos para este turno");
     } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo asignar"); }
@@ -84,7 +84,7 @@ function OrderDetailPage() {
   async function advance() {
     if (!next || blockedReason) return;
     setWorking(true);
-    try { await updateOrderStatus(order.id, next); toast.success(`Jornada actualizada: ${next}`); }
+    try { await updateOrderStatus(id, next); toast.success(`Jornada actualizada: ${next}`); }
     catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo actualizar"); }
     finally { setWorking(false); }
   }
@@ -111,7 +111,7 @@ function OrderDetailPage() {
             </div>
             <div className="space-y-5">
               <Card className="overflow-hidden border-sidebar bg-sidebar py-0 text-sidebar-foreground"><CardContent className="p-5"><div className="flex items-center justify-between"><Waves className="size-5 text-sidebar-primary" /><StatusBadge status={order.seaStatus} /></div><p className="mt-5 text-xs leading-relaxed text-sidebar-foreground/70">{order.seaNotes}</p>{profile.role === "coordinacion" ? <div className="mt-5"><SeaStatusDialog order={order} /></div> : null}</CardContent></Card>
-              {profile.role !== "equipo" ? <Card className="py-0 shadow-soft"><CardContent className="p-5"><p className="text-xs text-muted-foreground">Presupuesto de la orden</p><p className="mt-1 font-display text-4xl font-semibold">{currency.format(order.total)}</p><div className="mt-4 flex justify-between border-t pt-3 text-xs"><span className="text-muted-foreground">Cobrado</span><span className="font-semibold text-success">{currency.format(getCollected(order.id, data.movements))}</span></div><div className="mt-2 flex justify-between text-xs"><span className="text-muted-foreground">Saldo</span><span className="font-semibold text-warning">{currency.format(balance)}</span></div></CardContent></Card> : null}
+              {profile.role === "coordinacion" ? <Card className="py-0 shadow-soft"><CardContent className="p-5"><p className="text-xs text-muted-foreground">Presupuesto de la orden</p><p className="mt-1 font-display text-4xl font-semibold">{currency.format(order.total)}</p><div className="mt-4 flex justify-between border-t pt-3 text-xs"><span className="text-muted-foreground">Cobrado</span><span className="font-semibold text-success">{currency.format(getCollected(order.id, data.movements))}</span></div><div className="mt-2 flex justify-between text-xs"><span className="text-muted-foreground">Saldo</span><span className="font-semibold text-warning">{currency.format(balance)}</span></div></CardContent></Card> : null}
             </div>
           </div>
         </TabsContent>

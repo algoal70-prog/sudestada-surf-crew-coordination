@@ -45,10 +45,9 @@ export function NewProposalDialog() {
     event.preventDefault();
     setSaving(true);
     const input: NewProposalInput = {
-      groupId: newGroup ? undefined : form.groupId,
-      newGroup: newGroup
-        ? { name: form.name, kind: form.kind, contactName: form.contactName, email: form.email, phone: form.phone, ageRange: form.ageRange }
-        : undefined,
+      ...(newGroup
+        ? { newGroup: { name: form.name, kind: form.kind, contactName: form.contactName, email: form.email, phone: form.phone, ageRange: form.ageRange } }
+        : { groupId: form.groupId }),
       activity: form.activity,
       requestedDate: form.requestedDate,
       shift: form.shift,

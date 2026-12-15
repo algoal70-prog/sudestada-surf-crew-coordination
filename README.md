@@ -1,29 +1,67 @@
-# Welcome to your Lovable project
+# Sudestada Escuela de Surf
 
-This project was built with [Lovable](https://lovable.dev).
+Sistema mobile first para convertir consultas de colegios, empresas y familias en jornadas presupuestadas, equipadas, rendidas y liquidadas.
 
-## Build with Lovable
+## Módulos
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- Propuestas y presupuestos por actividad y bloques.
+- Órdenes de jornada con grupo, turno, parte del mar, integrantes, WhatsApp e ICS.
+- Inventario finito con reservas por turno y daños.
+- Cuadrillas con especialidades, reglas de proporción y liquidaciones.
+- Facturación interna y cobranzas manuales en un libro inmutable.
+- Informes consolidados de solo lectura.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Ejecutar localmente
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
 ```
 
-## Built with
+Sin variables de entorno abre en **modo demo**, con datos locales y selector de cuatro roles. Los cambios de la demo se guardan en el navegador.
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+## Conectar un proyecto gratuito propio de Supabase
+
+1. Creá un proyecto en Supabase y abrí **SQL Editor**.
+2. Ejecutá completo `database/schema.sql`. Crea tablas, grants, RLS, triggers y procedimientos atómicos.
+3. En **Authentication → Providers → Email**, habilitá email y contraseña.
+4. Creá los usuarios desde **Authentication → Users**. El trigger crea su perfil con rol `responsable` por defecto.
+5. Cambiá tu propio usuario a coordinación, reemplazando el UUID:
+
+```sql
+update public.user_roles
+set role = 'coordinacion'
+where user_id = 'TU-UUID-DE-AUTH';
+```
+
+6. Completá nombre, teléfono y especialidad en `profiles`. Para que un profe vea sus jornadas, vinculá su `profiles.id` con `crew_members.profile_id`.
+7. Copiá `.env.example` como `.env.local` y cargá la URL y la clave pública `anon`/`publishable` desde **Settings → API**. Nunca uses `service_role` en variables `VITE_`.
+
+```sh
+cp .env.example .env.local
+bun run dev
+```
+
+La aplicación usa Supabase Auth y el rol almacenado en `user_roles`; los datos personales están en `profiles`. Las políticas RLS aplican la visibilidad de cada rol. Los cobros no tienen UPDATE ni DELETE: las correcciones se cargan como ajustes.
+
+## Reglas de cuadrilla
+
+| Actividad | Profes |
+| --- | --- |
+| Surf en grupo | 1 cada 6 |
+| Surf en familia | 1 cada 4 |
+| Peque Surf | 1 cada 2 |
+| SUP | 1 cada 4 |
+| Aguas abiertas | 1 cada 3 |
+
+Toda orden lleva al menos un guardavidas, más uno por cada 20 participantes. Aguas abiertas solo asigna profes con especialidad `natación` o `guardavidas`.
+
+## Pruebas
+
+```sh
+bun test
+```
+
+Las pruebas cubren proporciones, guardavidas, habilitación de aguas abiertas, presupuesto, saldos y conflicto de recursos en el mismo turno.
+
+La arquitectura y el recorrido operativo están documentados en `ARCHITECTURE.md`.

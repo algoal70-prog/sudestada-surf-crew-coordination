@@ -10,7 +10,7 @@ import { ACTIVITY_RULES, getCrewRequirements } from "@/lib/business";
 import { currency, formatDate } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
-export const Route = createFileRoute("/_authenticated/propuestas/$id")({
+export const Route = createFileRoute("/_authenticated/propuestas_/$id")({
   component: ProposalDetailPage,
   head: () => pageHead("Detalle de propuesta", "Presupuesto, reglas del grupo y conversión a una orden de jornada."),
 });
