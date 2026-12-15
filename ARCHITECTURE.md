@@ -3,49 +3,50 @@
 ## Recorrido operativo
 
 ```text
-Consulta → Propuesta → Presupuesto aceptado → Orden de jornada
-                                             ├─ Integrantes y reglas de edad
-                                             ├─ Reserva de equipo por fecha/turno
-                                             ├─ Profes y guardavidas por especialidad
-                                             └─ Estado del mar y avisos
-                                                   ↓
-                                      Jornada realizada → Rendición
-                                                   ↓
-                              Cobranzas + liquidaciones → Informes
+Solicitud → Presupuestada ⇄ Cambios pedidos (nueva versión)
+                 ↓ aprobar la última versión (vence a los 7 días)
+          Aprobada sin seña (72 h para la seña; no reserva nada)
+                 ↓ registrar seña del 40 %  ── una sola operación ──┐
+          Orden: Confirmada / Confirmada con faltantes              │ reserva equipo por medida y talle
+                 │        └ cambiar talle o mover de turno          │ y cuadrilla por especialidad
+                 ├ mar no apto → En alerta → Reprogramada (1 vez sin costo) o devolución 100 % a los 15 días
+                 ├ cancelación del grupo → devolución 100 % / 50 % / 0 % de la seña
+                 ↓ En curso → Realizada (se deducen de la hora del turno)
+          Cierre: presentes + horas reales + devolución controlada
+                 ↓ Cerrada → facturación interna por disciplina
+          Liquidación quincenal: borrador → emitida → pagada (+ ajuste en la siguiente)
 ```
 
-La orden es el eje. Ninguna reserva existe sin orden y ningún movimiento financiero se borra: las correcciones se registran como movimientos compensatorios.
+La orden es el eje y nace con la seña. Las clases individuales son órdenes de un integrante sin solicitud previa. Ningún movimiento se borra: una corrección es otro movimiento.
 
 ## Módulos
 
-1. **Propuestas y presupuestos**: datos del grupo, participantes, edades, fecha, turno, bloques, precio y aceptación.
-2. **Órdenes de jornada**: estado operativo, condiciones del mar, integrantes, recursos, avisos y descarga de calendario.
-3. **Equipo**: inventario individual, disponibilidad por fecha/turno, reservas y daños.
-4. **Cuadrillas**: especialidad, disponibilidad, asignación, conflicto de turno y liquidación.
-5. **Facturación interna y cobranzas**: libro de movimientos de solo inserción, saldo de órdenes y liquidaciones.
-6. **Informes**: lectura consolidada de actividad, ocupación, recursos y finanzas; sin escritura.
+1. **Solicitudes y presupuestos**: versiones por `root_id`, vigencia, aprobación, cambios pedidos y lista de integrantes previa a la seña.
+2. **Órdenes de jornada**: turno, bloques, mar por turno, faltantes, reprogramación, cancelación y cierre.
+3. **Equipo**: inventario por unidad; el cupo se mira por fecha y turno (cada turno arranca con todo disponible).
+4. **Cuadrillas**: profes con especialidades combinadas; quien es guardavidas puede cubrir cualquiera de los dos roles.
+5. **Facturación interna y cobranzas**: libro de solo inserción, saldos y liquidaciones quincenales.
+6. **Informes**: solo lectura; resultado por disciplina sobre jornadas cerradas.
+7. **Bitácora**: un comando por acción (revisión consecutiva y evento si se aplicó; motivo si se rechazó) y cambios propuestos que revisa una persona distinta de quien los pidió.
+
+## Dónde viven las reglas
+
+- `src/lib/business.ts`: funciones puras `(datos, entrada, ahora) → datos`. Las usan el modo demo y las pruebas (`business.test.ts`, una por regla, más el caso de aceptación).
+- `database/schema.sql`: los mismos pasos como procedimientos. Las tablas con reglas no se escriben desde el navegador: solo por procedimiento, y RLS decide qué filas lee cada rol. Las claves únicas `(unidad, fecha, turno)` y `(profe, fecha, turno)` hacen imposible reservar dos veces en un turno.
+- `src/contexts/operations-context.tsx`: cada acción llama a la función pura (demo) o al procedimiento del mismo nombre (Supabase) y deja su comando en la bitácora.
+- `database/acceptance-test.sql`: recorre el caso de aceptación y los accesos por rol contra un Postgres local (con `local-auth-stub.sql` en lugar de Supabase Auth).
+
+Los valores de ejemplo (precios, tarifas, proporciones, mínimos, medidas por peso) están en `ACTIVITY_RULES` y las constantes del inicio de `business.ts`, y en la tabla `activity_rules` y los comentarios de los procedimientos.
 
 ## Acceso
 
-- `coordinacion`: acceso y gestión completa.
-- `responsable`: sus propuestas, órdenes e integrantes vinculados por `responsible_id`.
-- `profe`: sus asignaciones, jornadas y liquidaciones vinculadas por `profile_id`.
-- `equipo`: inventario, reservas y daños.
+- `coordinacion`: todo.
+- `responsable`: sus solicitudes, sus órdenes y su lista de integrantes; aprueba, pide cambios y propone cambios de talle o turno.
+- `profe`: sus jornadas (con la lista para tomar presentes), sus horas y su liquidación.
+- `equipo`: inventario, reservas, devoluciones y daños.
 
-La autenticación usa Supabase Auth. Los datos personales viven en `profiles` y el rol único en `user_roles`, validado por una función `security definer` para evitar recursión en RLS. La interfaz nunca decide permisos sensibles: las políticas limitan las filas y operaciones en la base.
-
-## Integridad y cálculos
-
-- Requerimiento de profes: `ceil(participantes / proporción)`; Surf en grupo 6, Surf en familia 4, Peque Surf 2, SUP 4 y Aguas abiertas 3.
-- Requerimiento de guardavidas: al menos uno, más uno por cada 20 participantes (`ceil(participantes / 20)`).
-- Aguas abiertas: todos los profes asignados deben tener especialidad de natación o guardavidas.
-- Tablas y trajes: una unidad por participante; el inventario es individual y finito.
-- Conflicto: mismo recurso o profesional, misma fecha y turno solapado.
-- Saldo: presupuesto − cobros registrados; liquidaciones son egresos separados.
-- Los procedimientos `convert_proposal`, `assign_order_resources`, `report_damage` y `settle_crew_assignment` ejecutan operaciones atómicas con la sesión del usuario y RLS.
+Supabase Auth con datos personales en `profiles` y el rol en `user_roles`, consultado por funciones `security definer` para evitar recursión en RLS.
 
 ## Conexión
 
-La aplicación usa las variables públicas `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Sin ellas funciona en modo demostración, claramente identificado, con datos locales realistas. Con ellas utiliza Auth y las tablas reales. `database/schema.sql` contiene tablas, grants, RLS, funciones y datos operativos iniciales para instalar en un proyecto gratuito propio.
-
-No hay pasarela de pagos, envíos automáticos, mapas, pronósticos ni IA. WhatsApp abre un texto preparado y el calendario genera un archivo `.ics` local.
+Variables públicas `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Sin ellas la app funciona en modo demostración con datos locales generados recorriendo las mismas reglas. No hay pagos reales, emails, SMS, mapas, pronósticos ni IA: WhatsApp abre un texto armado y la jornada se descarga en `.ics`.

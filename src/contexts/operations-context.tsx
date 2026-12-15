@@ -90,9 +90,10 @@ const OperationsContext = createContext<OperationsContextValue | null>(null);
 export function OperationsProvider({ children }: { children: ReactNode }) {
   const { profile, isDemo, loading: authLoading } = useAuth();
   const [data, setData] = useState<OperationsData>(() => createDemoData());
-  const [loading, setLoading] = useState(!isDemo);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const hydrated = useRef(false);
+  // Estado, no ref: así nunca se guarda antes de haber leído lo que ya estaba guardado.
+  const [hydrated, setHydrated] = useState(false);
   const latest = useRef(data);
   latest.current = data;
 
@@ -119,7 +120,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
           window.localStorage.removeItem(STORAGE_KEY);
         }
       }
-      hydrated.current = true;
+      setHydrated(true);
       setLoading(false);
       return;
     }
@@ -127,8 +128,8 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   }, [isDemo, authLoading, profile.id, refresh]);
 
   useEffect(() => {
-    if (isDemo && hydrated.current) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }, [data, isDemo]);
+    if (isDemo && hydrated) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }, [data, isDemo, hydrated]);
 
   const value = useMemo<OperationsContextValue>(() => {
     /**

@@ -52,7 +52,12 @@ function MethodSelect({ value, onChange }: { value: PaymentMethod; onChange: (me
 }
 
 /** Coordinación marca el mar de un turno; alcanza a todas las órdenes de ese turno. */
-export function SeaShiftDialog({ date, shift, label = "Marcar el mar" }: { date?: string; shift?: Shift; label?: string }) {
+export function SeaShiftDialog(props: { date?: string; shift?: Shift; label?: string }) {
+  // La clave reinicia el formulario si la orden cambió de turno mientras la pantalla seguía abierta.
+  return <SeaShiftForm key={`${props.date}|${props.shift}`} {...props} />;
+}
+
+function SeaShiftForm({ date, shift, label = "Marcar el mar" }: { date?: string; shift?: Shift; label?: string }) {
   const { data, setSeaReport } = useOperations();
   const now = useNow();
   const [slot, setSlot] = useState({ date: date ?? toDateKey(now), shift: shift ?? ("Mañana" as Shift) });
@@ -86,6 +91,11 @@ export function SeaShiftDialog({ date, shift, label = "Marcar el mar" }: { date?
 }
 
 export function MovementDialog({ order }: { order: Order }) {
+  const { data } = useOperations();
+  return <MovementForm key={getBalance(order, data.movements)} order={order} />;
+}
+
+function MovementForm({ order }: { order: Order }) {
   const { data, addMovement } = useOperations();
   const now = useNow();
   const [type, setType] = useState<"cobro" | "ajuste">("cobro");
@@ -188,6 +198,10 @@ export function DepositDialog({ proposal }: { proposal: Proposal }) {
 
 /** Reprograma por el mar (una vez, sin costo) o mueve de turno una orden con faltantes. */
 export function RescheduleDialog({ order }: { order: Order }) {
+  return <RescheduleForm key={`${order.date}|${order.shift}|${order.status}`} order={order} />;
+}
+
+function RescheduleForm({ order }: { order: Order }) {
   const { data, rescheduleOrder } = useOperations();
   const now = useNow();
   const bySea = order.status === "en_alerta";

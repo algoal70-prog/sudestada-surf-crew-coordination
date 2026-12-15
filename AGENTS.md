@@ -32,3 +32,7 @@ use the editor.
 ## Architecture
 
 - Sudestada uses a TanStack Start client application with an owner-managed Supabase project and a clearly labeled local demo adapter; keep business rules in `src/lib/business.ts` and database integrity in `database/schema.sql` so both paths enforce the same finite-resource and financial rules.
+- Every rule-bearing action is a pure function in `src/lib/business.ts` and a same-named procedure in `database/schema.sql`; change both together, because demo mode and the real database must reject the same things.
+- Rule tables are written only through procedures (the browser has SELECT plus RLS); do not add direct inserts or updates from the client, so no path can skip a rule.
+- Statuses that depend on the clock (expired budget, in progress, done) are derived from timestamps at read time, not stored, so no scheduled job is needed.
+- Demo data is built by replaying the rule functions in `src/data/demo.ts`; the command log and change-proposal seed is appended as history and never re-executed, so seeded stock and codes stay stable.

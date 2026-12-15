@@ -6,10 +6,11 @@
 - [x] Implementar orden, mar, equipo, cuadrilla, integrantes, WhatsApp e ICS.
 - [x] Implementar cobranzas, liquidaciones e informes.
 - [x] Dejar esquema SQL, RLS y conexión a Supabase propio.
-- [x] Probar reglas de negocio (12 pruebas en verde).
+- [x] Probar reglas de negocio (una prueba por regla y caso de aceptación).
 - [x] Probar recorrido principal y vistas mobile/desktop en navegador.
 - [ ] Verificar contra un Supabase real (requiere URL, clave pública y usuarios del proyecto propio).
 
-- [ ] Aplicar las reglas cruzadas (turnos, mínimos, seña, mar, cancelación, cierre, liquidación quincenal) en pantallas y base de datos.
-- [ ] Incorporar el catálogo y la configuración inicial que subió el dueño.
-- [ ] Alcance reforzado: bitácora de comandos con revisiones consecutivas, cambios propuestos con creador y revisor distintos, y su semilla (6 comandos, 2 propuestas, 1 cierre, 1 ajuste sin aplicar).
+- [x] Aplicar las reglas cruzadas (turnos, mínimos, seña, mar, cancelación, cierre, liquidación quincenal) en pantallas y base de datos.
+- [x] Incorporar el catálogo y la configuración inicial que subió el dueño.
+- [x] Alcance reforzado: bitácora de comandos con revisiones consecutivas, cambios propuestos con creador y revisor distintos, y su semilla (6 comandos, 2 propuestas, 1 cierre, 1 ajuste sin aplicar).
+- [x] Probar el esquema y el caso de aceptación contra un Postgres local.
