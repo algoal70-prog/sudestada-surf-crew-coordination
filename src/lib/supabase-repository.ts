@@ -29,12 +29,17 @@ const tablesByRole: Record<Profile["role"], (keyof OperationsData)[]> = {
     "reservations",
     "crew",
     "assignments",
+    "seaReports",
     "movements",
     "damages",
+    "settlements",
+    "adjustments",
+    "commands",
+    "changeProposals",
   ],
-  responsable: ["groups", "proposals", "orders", "members"],
-  profe: ["groups", "orders", "crew", "assignments", "movements"],
-  equipo: ["groups", "orders", "inventory", "reservations", "damages"],
+  responsable: ["groups", "proposals", "orders", "members", "seaReports", "changeProposals"],
+  profe: ["groups", "orders", "members", "crew", "assignments", "seaReports", "movements", "settlements", "adjustments"],
+  equipo: ["groups", "orders", "inventory", "reservations", "seaReports", "damages", "changeProposals"],
 };
 
 const tableNames: Record<keyof OperationsData, string> = {
@@ -46,8 +51,13 @@ const tableNames: Record<keyof OperationsData, string> = {
   reservations: "equipment_reservations",
   crew: "crew_members",
   assignments: "crew_assignments",
+  seaReports: "sea_reports",
   movements: "movements",
   damages: "damage_reports",
+  settlements: "settlements",
+  adjustments: "settlement_adjustments",
+  commands: "commands",
+  changeProposals: "change_proposals",
 };
 
 export async function fetchOperations(profile: Profile): Promise<OperationsData> {
@@ -62,8 +72,13 @@ export async function fetchOperations(profile: Profile): Promise<OperationsData>
     reservations: [],
     crew: [],
     assignments: [],
+    seaReports: [],
     movements: [],
     damages: [],
+    settlements: [],
+    adjustments: [],
+    commands: [],
+    changeProposals: [],
   };
   const rows = await Promise.all(
     tablesByRole[profile.role].map(async (key) => {

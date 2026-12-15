@@ -1,40 +1,44 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Activity as ActivityIcon, ArrowDownToLine, CircleDollarSign, TrendingUp, Users, Waves } from "lucide-react";
+import { ArrowDownToLine, CircleDollarSign, TrendingUp, Users, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { AccessDenied } from "@/components/app/access-denied";
 import { PageHeader, StatCard } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useNow } from "@/hooks/use-now";
 import { useVisibleData } from "@/hooks/use-visible-data";
-import { ACTIVITY_RULES, getBalance } from "@/lib/business";
-import { currency } from "@/lib/format";
+import { getBalance, getOrderStatus, getPaid } from "@/lib/business";
+import { currency, orderActivity, orderStatusLabels, orderTitle } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 import { ACTIVITIES } from "@/types";
 
 export const Route = createFileRoute("/_authenticated/informes")({
   component: ReportsPage,
-  head: () => pageHead("Informes", "Lectura consolidada de actividad, participantes, cobranzas, liquidaciones y mix de actividades."),
+  head: () => pageHead("Informes", "Resultado por disciplina sobre jornadas cerradas: ingresos, costo de cuadrilla, desgaste de equipo y margen."),
 });
 
 function ReportsPage() {
   const { data, profile } = useVisibleData();
+  const now = useNow();
   if (profile.role !== "coordinacion") return <AccessDenied />;
-  const billed = data.orders.reduce((sum, order) => sum + order.total, 0);
-  const collected = data.movements.filter((item) => item.type === "cobro").reduce((sum, item) => sum + item.amount, 0);
-  const payouts = data.movements.filter((item) => item.type === "liquidacion").reduce((sum, item) => sum + item.amount, 0);
-  const pending = data.orders.reduce((sum, order) => sum + getBalance(order, data.movements), 0);
-  const participants = data.orders.reduce((sum, order) => sum + order.participants, 0);
-  const maxActivity = Math.max(...ACTIVITIES.map((activity) => data.orders.filter((order) => order.activity === activity).reduce((sum, order) => sum + order.total, 0)), 1);
+  const closed = data.orders.filter((order) => order.status === "cerrada");
+  const internal = (activity: string, type: string) => data.movements.filter((item) => item.activity === activity && item.type === type).reduce((sum, item) => sum + item.amount, 0);
+  const rows = ACTIVITIES.map((activity) => {
+    const orders = closed.filter((order) => order.activity === activity);
+    const income = orders.reduce((sum, order) => sum + order.total, 0);
+    const crew = internal(activity, "costo_cuadrilla");
+    const wear = internal(activity, "desgaste");
+    return { activity, count: orders.length, participants: orders.reduce((sum, order) => sum + order.participants, 0), income, crew, wear, margin: income - crew - wear };
+  });
+  const total = rows.reduce((sum, row) => ({ income: sum.income + row.income, crew: sum.crew + row.crew, wear: sum.wear + row.wear, margin: sum.margin + row.margin }), { income: 0, crew: 0, wear: 0, margin: 0 });
+  const max = Math.max(...rows.map((row) => row.income), 1);
 
   function exportCsv() {
-    const rows = [
-      ["orden", "grupo", "actividad", "fecha", "participantes", "presupuesto", "cobrado", "saldo", "estado"],
-      ...data.orders.map((order) => {
-        const group = data.groups.find((item) => item.id === order.groupId);
-        return [order.code, group?.name ?? "", order.activity, order.date, String(order.participants), String(order.total), String(order.total - getBalance(order, data.movements)), String(getBalance(order, data.movements)), order.status];
-      }),
+    const lines = [
+      ["orden", "titular", "disciplina", "fecha", "turno", "integrantes", "total", "cobrado", "saldo", "estado"],
+      ...data.orders.map((order) => [order.code, orderTitle(order, data.groups.find((item) => item.id === order.groupId)), orderActivity(order), order.date, order.shift, String(order.participants), String(order.total), String(getPaid(order.id, data.movements)), String(getBalance(order, data.movements)), orderStatusLabels[getOrderStatus(order, now)]]),
     ];
-    const csv = rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\n");
+    const csv = lines.map((line) => line.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -44,10 +48,23 @@ function ReportsPage() {
     toast.success("Informe descargado en CSV");
   }
 
-  return <div className="animate-rise-in"><PageHeader eyebrow="Solo lectura · Datos consolidados" title="Informes" description="Una mirada de negocio sin tocar la operación." actions={<Button variant="outline" onClick={exportCsv} className="rounded-xl"><ArrowDownToLine className="size-4" /> Exportar CSV</Button>} />
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><StatCard label="Presupuestado" value={currency.format(billed)} detail={`${data.orders.length} órdenes generadas`} icon={<CircleDollarSign className="size-4" />} /><StatCard label="Cobrado" value={currency.format(collected)} detail={`${billed ? Math.round((collected / billed) * 100) : 0}% del presupuesto`} icon={<TrendingUp className="size-4" />} tone="success" /><StatCard label="Por cobrar" value={currency.format(pending)} detail="Saldo abierto" icon={<CircleDollarSign className="size-4" />} tone="warning" /><StatCard label="Participantes" value={String(participants)} detail="En todas las jornadas" icon={<Users className="size-4" />} /></div>
-    <div className="mt-6 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]"><Card className="py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Facturación por actividad</CardTitle><p className="text-xs text-muted-foreground">Presupuesto total de órdenes generadas</p></CardHeader><CardContent className="space-y-5 pb-6">{ACTIVITIES.map((activity) => { const activityOrders = data.orders.filter((order) => order.activity === activity); const value = activityOrders.reduce((sum, order) => sum + order.total, 0); return <div key={activity}><div className="mb-2 flex items-end justify-between gap-3"><div><p className="text-xs font-semibold">{activity}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{activityOrders.length} jornada{activityOrders.length === 1 ? "" : "s"} · 1 profe cada {ACTIVITY_RULES[activity].ratio}</p></div><p className="font-display text-xl font-semibold">{currency.format(value)}</p></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(value ? 5 : 0, (value / maxActivity) * 100)}%` }} /></div></div>; })}</CardContent></Card>
-      <div className="space-y-5"><Card className="py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Resultado operativo</CardTitle></CardHeader><CardContent className="pb-5"><div className="rounded-2xl bg-sidebar p-5 text-sidebar-foreground"><p className="text-[10px] uppercase tracking-wider text-sidebar-foreground/60">Cobrado menos liquidaciones</p><p className="mt-2 font-display text-4xl font-semibold text-sidebar-primary">{currency.format(collected - payouts)}</p><p className="mt-2 text-[10px] text-sidebar-foreground/50">No incluye costos externos no registrados.</p></div><div className="mt-4 space-y-3 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Cobranzas</span><span className="font-semibold text-success">+{currency.format(collected)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Liquidaciones</span><span className="font-semibold text-destructive">−{currency.format(payouts)}</span></div><div className="flex justify-between border-t pt-3"><span className="text-muted-foreground">Costo de cuadrilla pendiente</span><span>{currency.format(data.assignments.filter((item) => !item.settled).reduce((sum, item) => sum + item.amount, 0))}</span></div></div></CardContent></Card>
-      <Card className="py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Pulso de la operación</CardTitle></CardHeader><CardContent className="grid grid-cols-2 gap-3 pb-5"><div className="rounded-xl bg-secondary p-4"><Waves className="size-4 text-secondary-foreground" /><p className="mt-3 font-display text-3xl font-semibold">{data.orders.filter((order) => order.seaStatus === "apto").length}</p><p className="text-[10px] text-muted-foreground">Jornadas con mar apto</p></div><div className="rounded-xl bg-warning-soft p-4"><ActivityIcon className="size-4 text-warning" /><p className="mt-3 font-display text-3xl font-semibold">{data.orders.filter((order) => order.seaStatus === "pendiente").length}</p><p className="text-[10px] text-muted-foreground">Partes pendientes</p></div></CardContent></Card></div></div>
-  </div>;
+  return (
+    <div className="animate-rise-in">
+      <PageHeader eyebrow="Solo lectura" title="Informes" description="La facturación interna se calcula solo sobre jornadas realizadas y cerradas." actions={<Button variant="outline" onClick={exportCsv} className="rounded-xl"><ArrowDownToLine className="size-4" /> Exportar CSV</Button>} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Ingresos" value={currency.format(total.income)} detail={`${closed.length} jornadas cerradas`} icon={<CircleDollarSign className="size-4" />} />
+        <StatCard label="Costo de cuadrilla" value={currency.format(total.crew)} detail="Por horas reales" icon={<Users className="size-4" />} tone="warning" />
+        <StatCard label="Desgaste" value={currency.format(total.wear)} detail="Tablas y trajes usados" icon={<Wrench className="size-4" />} />
+        <StatCard label="Margen" value={currency.format(total.margin)} detail={total.income ? `${Math.round((total.margin / total.income) * 100)} % de los ingresos` : "Sin jornadas cerradas"} icon={<TrendingUp className="size-4" />} tone="success" />
+      </div>
+      <Card className="mt-6 py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Resultado por disciplina</CardTitle></CardHeader><CardContent className="space-y-5 pb-6">
+        {rows.map((row) => (
+          <div key={row.activity}>
+            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3"><div className="min-w-0"><p className="text-sm font-semibold">{row.activity}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{row.count} {row.count === 1 ? "jornada" : "jornadas"} · {row.participants} integrantes · cuadrilla {currency.format(row.crew)} · desgaste {currency.format(row.wear)}</p></div><div className="text-right"><p className="font-display text-xl font-semibold">{currency.format(row.income)}</p><p className="text-[11px] text-muted-foreground">margen {currency.format(row.margin)}</p></div></div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${row.income ? Math.max(4, (row.income / max) * 100) : 0}%` }} /></div>
+          </div>
+        ))}
+      </CardContent></Card>
+    </div>
+  );
 }

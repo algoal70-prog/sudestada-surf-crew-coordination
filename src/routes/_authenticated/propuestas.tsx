@@ -1,61 +1,70 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, FileCheck2, FileText, Search, Users } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { ArrowRight, FileCheck2, FileText, HandCoins, Search, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AccessDenied } from "@/components/app/access-denied";
 import { NewProposalDialog } from "@/components/app/new-proposal-dialog";
 import { EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
+import { useNow } from "@/hooks/use-now";
 import { useVisibleData } from "@/hooks/use-visible-data";
-import { currency, formatDate } from "@/lib/format";
+import { getProposalStatus, isLatestVersion } from "@/lib/business";
+import { currency, formatDate, proposalStatusLabels } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/_authenticated/propuestas")({
   component: ProposalsPage,
-  head: () => pageHead("Propuestas y presupuestos", "Recibí consultas, cotizá actividades y convertí propuestas aceptadas en órdenes de jornada."),
+  head: () => pageHead("Solicitudes y presupuestos", "Solicitudes de grupos, presupuestos por integrante y bloque, versiones, aprobación y seña."),
 });
 
 function ProposalsPage() {
   const { data, profile } = useVisibleData();
+  const now = useNow();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("todas");
-  const proposals = useMemo(() => data.proposals.filter((proposal) => {
-    const group = data.groups.find((item) => item.id === proposal.groupId);
-    const matchesSearch = `${proposal.code} ${group?.name} ${proposal.activity}`.toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (filter === "todas" || proposal.status === filter);
-  }), [data, search, filter]);
-
+  const [filter, setFilter] = useState("vigentes");
+  const rows = useMemo(
+    () =>
+      data.proposals
+        .map((proposal) => ({ proposal, status: getProposalStatus(proposal, now), group: data.groups.find((item) => item.id === proposal.groupId) }))
+        .filter(({ proposal, status, group }) => {
+          const matches = `${proposal.code} ${group?.name} ${proposal.activity}`.toLowerCase().includes(search.toLowerCase());
+          const byFilter = filter === "todas" ? true : filter === "vigentes" ? isLatestVersion(proposal, data.proposals) && !["confirmada", "vencida"].includes(status) : status === filter;
+          return matches && byFilter;
+        }),
+    [data, search, filter, now],
+  );
   if (!["coordinacion", "responsable"].includes(profile.role)) return <AccessDenied />;
-  const quotedValue = data.proposals.filter((item) => item.status === "cotizada").reduce((sum, item) => sum + item.total, 0);
+  const latest = data.proposals.filter((item) => isLatestVersion(item, data.proposals)).map((item) => ({ item, status: getProposalStatus(item, now) }));
+  const waiting = latest.filter(({ status }) => status === "aprobada_sin_sena");
 
   return (
     <div className="animate-rise-in">
-      <PageHeader eyebrow="Del primer mensaje a la jornada" title="Propuestas" description="Consultas, presupuestos y aceptaciones en un solo pipeline." actions={profile.role === "coordinacion" ? <NewProposalDialog /> : undefined} />
+      <PageHeader eyebrow="Del primer mensaje a la seña" title="Solicitudes" description="Cada pedido se presupuesta, se aprueba en su última versión y se confirma con la seña." actions={profile.role === "coordinacion" ? <NewProposalDialog /> : undefined} />
       <div className="mb-6 grid grid-cols-3 gap-3">
-        <StatCard label="Consultas abiertas" value={String(data.proposals.filter((item) => ["consulta", "cotizada"].includes(item.status)).length)} detail="Esperan respuesta" icon={<FileText className="size-4" />} />
-        <StatCard label="Aceptadas" value={String(data.proposals.filter((item) => item.status === "aceptada").length)} detail="Listas para orden" icon={<FileCheck2 className="size-4" />} tone="success" />
-        <StatCard label="En negociación" value={currency.format(quotedValue)} detail="Presupuestos cotizados" icon={<CalendarDays className="size-4" />} tone="warning" />
+        <StatCard label="Por responder" value={String(latest.filter(({ status }) => ["solicitud", "cambios_pedidos"].includes(status)).length)} detail="Solicitudes y cambios" icon={<FileText className="size-4" />} />
+        <StatCard label="Presupuestadas" value={String(latest.filter(({ status }) => status === "presupuestada").length)} detail="Vencen a los 7 días" icon={<FileCheck2 className="size-4" />} tone="warning" />
+        <StatCard label="Esperan seña" value={currency.format(waiting.reduce((sum, { item }) => sum + item.depositAmount, 0))} detail={`${waiting.length} aprobadas sin seña`} icon={<HandCoins className="size-4" />} tone="success" />
       </div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar grupo, propuesta o actividad…" className="h-10 bg-card pl-9" /></div>
-        <select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 rounded-md border border-input bg-card px-3 text-sm"><option value="todas">Todos los estados</option><option value="consulta">Consultas</option><option value="cotizada">Cotizadas</option><option value="aceptada">Aceptadas</option><option value="convertida">Convertidas</option></select>
+        <div className="relative flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="Buscar solicitud" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar grupo, código o disciplina…" className="h-10 bg-card pl-9" /></div>
+        <select aria-label="Filtrar por estado" value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
+          <option value="vigentes">En curso</option>
+          <option value="todas">Todas</option>
+          {Object.entries(proposalStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
       </div>
-      {proposals.length === 0 ? <EmptyState title="No hay propuestas" description="Todavía no hay consultas que coincidan con esta búsqueda." /> : (
-        <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
-          <div className="hidden grid-cols-[1.25fr_1fr_0.75fr_0.7fr_0.6fr_24px] gap-4 border-b bg-muted/60 px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground md:grid"><span>Grupo / propuesta</span><span>Actividad</span><span>Fecha</span><span>Presupuesto</span><span>Estado</span><span /></div>
-          <div className="divide-y">{proposals.map((proposal) => {
-            const group = data.groups.find((item) => item.id === proposal.groupId);
-            return (
-              <Link key={proposal.id} to="/propuestas/$id" params={{ id: proposal.id }} className="group block px-4 py-4 transition-colors hover:bg-muted/50 sm:px-5 md:grid md:grid-cols-[1.25fr_1fr_0.75fr_0.7fr_0.6fr_24px] md:items-center md:gap-4">
-                <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{group?.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{proposal.code} · {group?.kind}</p></div><div className="md:hidden"><StatusBadge status={proposal.status} /></div></div>
-                <div className="mt-3 md:mt-0"><p className="text-xs font-medium">{proposal.activity}</p><p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"><Users className="size-3" />{proposal.participants} · {proposal.blocks} bloque{proposal.blocks > 1 ? "s" : ""}</p></div>
-                <div className="mt-3 flex items-center justify-between md:mt-0 md:block"><p className="text-xs">{formatDate(proposal.requestedDate)}</p><p className="text-[11px] text-muted-foreground md:mt-1">{proposal.shift}</p></div>
-                <p className="mt-3 font-display text-xl font-semibold md:mt-0 md:text-lg">{currency.format(proposal.total)}</p>
-                <div className="hidden md:block"><StatusBadge status={proposal.status} /></div>
-                <ArrowRight className="hidden size-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary md:block" />
-              </Link>
-            );
-          })}</div>
+      {rows.length === 0 ? <EmptyState title="Nada por acá" description="No hay solicitudes que coincidan con este filtro." /> : (
+        <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">
+          {rows.map(({ proposal, status, group }) => (
+            <Link key={proposal.id} to="/propuestas/$id" params={{ id: proposal.id }} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-4 transition-colors hover:bg-muted/50 sm:px-5">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{group?.name}</p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{proposal.code} · v{proposal.version} · {group?.kind}</p>
+              </div>
+              <StatusBadge status={status} kind="proposal" />
+              <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground"><span className="font-medium text-foreground">{proposal.activity}</span><span className="flex items-center gap-1"><Users className="size-3" />{proposal.participants} · {proposal.blocks} {proposal.blocks === 1 ? "bloque" : "bloques"}</span><span>{formatDate(proposal.requestedDate)} · {proposal.shift}</span></p>
+              <p className="flex items-center gap-2 font-display text-lg font-semibold">{currency.format(proposal.total)}<ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" /></p>
+            </Link>
+          ))}
         </div>
       )}
     </div>

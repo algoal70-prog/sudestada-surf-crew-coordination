@@ -1,368 +1,263 @@
-import type {
-  CrewAssignment,
-  CrewMember,
-  EquipmentReservation,
-  Group,
-  InventoryItem,
-  OperationsData,
-  Order,
-  Profile,
-  Proposal,
-} from "@/types";
+import {
+  addDays,
+  addManualMovement,
+  addMember,
+  addSettlementAdjustment,
+  approveProposal,
+  closeOrder,
+  confirmReturn,
+  createIndividualClass,
+  createProposal,
+  createProposalVersion,
+  getDraftSettlements,
+  issueSettlement,
+  paySettlement,
+  registerDeposit,
+  requestChanges,
+  saveCrewHours,
+  sendBudget,
+  setAttendance,
+  setSeaReport,
+  toDateKey,
+  type ProposalInput,
+} from "@/lib/business";
+import type { ChangeProposal, Command, CrewMember, Group, InventoryItem, ItemCategory, OperationsData, Profile } from "@/types";
 
+/** Usuarios de prueba: uno por rol, más un segundo responsable y un segundo profe. Sin nombres de personas. */
 export const demoProfiles: Profile[] = [
-  {
-    id: "demo-coordinacion",
-    fullName: "Ale Gómez",
-    email: "coordinacion@sudestada.demo",
-    phone: "+54 9 223 555-0101",
-    role: "coordinacion",
-  },
-  {
-    id: "demo-responsable",
-    fullName: "Mariana López",
-    email: "mariana@colegio.demo",
-    phone: "+54 9 223 555-0102",
-    role: "responsable",
-  },
-  {
-    id: "demo-profe",
-    fullName: "Nico Ferreyra",
-    email: "nico@sudestada.demo",
-    phone: "+54 9 223 555-0103",
-    role: "profe",
-    specialty: "Surf · Natación",
-  },
-  {
-    id: "demo-equipo",
-    fullName: "Sofi Arias",
-    email: "equipo@sudestada.demo",
-    phone: "+54 9 223 555-0104",
-    role: "equipo",
-    specialty: "Inventario y reparaciones",
-  },
+  { id: "demo-coordinacion", fullName: "Coordinación Demo", email: "coordinacion@sudestada.demo", phone: "+54 9 223 555-0101", role: "coordinacion" },
+  { id: "demo-responsable", fullName: "Responsable Colegio", email: "colegio@sudestada.demo", phone: "+54 9 223 555-0102", role: "responsable" },
+  { id: "demo-responsable-2", fullName: "Responsable Universidad", email: "universidad@sudestada.demo", phone: "+54 9 223 555-0105", role: "responsable" },
+  { id: "demo-profe", fullName: "Profe A", email: "profe.a@sudestada.demo", phone: "+54 9 223 555-0103", role: "profe", specialty: "Instructor de surf · Natación" },
+  { id: "demo-profe-2", fullName: "Profe B", email: "profe.b@sudestada.demo", phone: "+54 9 223 555-0106", role: "profe", specialty: "Instructor de surf · Educación física" },
+  { id: "demo-equipo", fullName: "Encargado de equipo", email: "equipo@sudestada.demo", phone: "+54 9 223 555-0104", role: "equipo", specialty: "Inventario y reparaciones" },
 ];
 
+const group = (id: string, name: string, kind: Group["kind"], responsibleId: string, ageRange: string, notes: string): Group => ({
+  id, name, kind, contactName: `Contacto ${name}`, email: `${id}@sudestada.demo`, phone: "+54 9 223 555-0100", responsibleId, ageRange, notes,
+});
 const groups: Group[] = [
-  {
-    id: "g1",
-    name: "Colegio San Martín",
-    kind: "Colegio",
-    contactName: "Mariana López",
-    email: "mariana@colegio.demo",
-    phone: "+54 9 223 555-0102",
-    responsibleId: "demo-responsable",
-    ageRange: "12 a 15 años",
-    notes: "Grupo de 7.° y 8.° año. Autorizaciones reunidas por la escuela.",
-  },
-  {
-    id: "g2",
-    name: "Estudio Río",
-    kind: "Empresa",
-    contactName: "Julián Sosa",
-    email: "julian@estudiorio.demo",
-    phone: "+54 9 223 555-0140",
-    responsibleId: "demo-responsable-2",
-    ageRange: "24 a 52 años",
-    notes: "Jornada de integración. Factura A a nombre de la empresa.",
-  },
-  {
-    id: "g3",
-    name: "Familias en la orilla",
-    kind: "Familias",
-    contactName: "Carla Méndez",
-    email: "carla@familias.demo",
-    phone: "+54 9 223 555-0160",
-    responsibleId: "demo-responsable-3",
-    ageRange: "7 a 46 años",
-    notes: "Cuatro familias. Hay seis participantes menores de 10 años.",
-  },
-  {
-    id: "g4",
-    name: "Club Náutico del Sur",
-    kind: "Club",
-    contactName: "Martín Paz",
-    email: "martin@nautico.demo",
-    phone: "+54 9 223 555-0180",
-    responsibleId: "demo-responsable-4",
-    ageRange: "16 a 38 años",
-    notes: "Todos saben nadar. Presentar certificados de aptitud antes de salir.",
-  },
+  group("g1", "Colegio de prueba", "Colegio", "demo-responsable", "12 a 15 años", "Dos divisiones. Autorizaciones reunidas por la escuela."),
+  group("g2", "Universidad de prueba", "Universidad", "demo-responsable-2", "18 a 24 años", "Salida del centro de estudiantes."),
+  group("g3", "Equipo de trabajo de prueba", "Equipo de trabajo", "demo-responsable-3", "24 a 52 años", "Jornada de integración."),
+  group("g4", "Club deportivo de prueba", "Gimnasio o club deportivo", "demo-responsable-4", "16 a 38 años", "Todos saben nadar."),
+  group("g5", "Familia de prueba", "Familia", "demo-responsable-5", "4 a 46 años", "Dos familias con chicos de jardín y primaria."),
+  group("g6", "Egresados de prueba", "Egresados", "demo-responsable-6", "17 a 18 años", "Viaje de egresados de 5.° año."),
+  group("g7", "Despedida de prueba", "Despedida", "demo-responsable-7", "25 a 35 años", "Despedida de fin de año."),
 ];
 
-const proposals: Proposal[] = [
-  {
-    id: "p1",
-    code: "PRE-01028",
-    groupId: "g1",
-    activity: "Surf en grupo",
-    requestedDate: "2026-12-21",
-    shift: "Mañana",
-    participants: 30,
-    blocks: 2,
-    unitPrice: 30000,
-    total: 900000,
-    status: "cotizada",
-    validUntil: "2026-12-18",
-    notes: "Dos bloques con pausa para hidratación y cambio de grupos.",
-    createdAt: "2026-12-12T14:20:00-03:00",
-  },
-  {
-    id: "p2",
-    code: "PRE-01027",
-    groupId: "g2",
-    activity: "Surf en familia",
-    requestedDate: "2026-12-16",
-    shift: "Tarde",
-    participants: 12,
-    blocks: 1,
-    unitPrice: 24000,
-    total: 288000,
-    status: "aceptada",
-    validUntil: "2026-12-15",
-    notes: "Presupuesto aceptado por Julián. Seña pendiente.",
-    createdAt: "2026-12-10T11:00:00-03:00",
-  },
-  {
-    id: "p3",
-    code: "PRE-01026",
-    groupId: "g3",
-    activity: "Peque Surf",
-    requestedDate: "2026-12-22",
-    shift: "Mañana",
-    participants: 16,
-    blocks: 1,
-    unitPrice: 22000,
-    total: 352000,
-    status: "consulta",
-    validUntil: "2026-12-19",
-    notes: "Consulta por niños y niñas de 7 a 9 años.",
-    createdAt: "2026-12-13T17:40:00-03:00",
-  },
-  {
-    id: "p4",
-    code: "PRE-01021",
-    groupId: "g1",
-    activity: "Surf en grupo",
-    requestedDate: "2026-12-15",
-    shift: "Mañana",
-    participants: 24,
-    blocks: 2,
-    unitPrice: 30000,
-    total: 720000,
-    status: "convertida",
-    validUntil: "2026-12-10",
-    notes: "Autorizaciones completas. Lista nominal en carga.",
-    createdAt: "2026-12-05T10:15:00-03:00",
-  },
-  {
-    id: "p5",
-    code: "PRE-01029",
-    groupId: "g4",
-    activity: "Aguas abiertas",
-    requestedDate: "2026-12-18",
-    shift: "Mañana",
-    participants: 18,
-    blocks: 1,
-    unitPrice: 30000,
-    total: 540000,
-    status: "aceptada",
-    validUntil: "2026-12-16",
-    notes: "Salida sujeta a evaluación de coordinación y parte de guardavidas.",
-    createdAt: "2026-12-13T09:30:00-03:00",
-  },
-];
+function stock(category: ItemCategory, name: string, prefix: string, sizes: [string, number][], start = 0): InventoryItem[] {
+  let index = start;
+  return sizes.flatMap(([size, count]) =>
+    Array.from({ length: count }, (): InventoryItem => {
+      index += 1;
+      return {
+        id: `${prefix.toLowerCase()}-${String(index).padStart(3, "0")}`,
+        assetCode: `${prefix}-${String(index).padStart(3, "0")}`,
+        name,
+        category,
+        size,
+        status: "disponible",
+        condition: index % 6 === 0 ? "Regular" : "Bueno",
+        purchaseDate: "2025-11-20",
+      };
+    }),
+  );
+}
 
-const orders: Order[] = [
-  {
-    id: "o1",
-    code: "JOR-2026-041",
-    proposalId: "p4",
-    groupId: "g1",
-    activity: "Surf en grupo",
-    date: "2026-12-15",
-    shift: "Mañana",
-    startTime: "09:00",
-    endTime: "12:30",
-    participants: 24,
-    blocks: 2,
-    status: "confirmada",
-    seaStatus: "apto",
-    seaNotes: "Olas de 0,8 m, viento suave del norte. Revisar a las 7:30.",
-    meetingPoint: "Puesto Sudestada · Playa Grande",
-    total: 720000,
-    createdAt: "2026-12-06T12:00:00-03:00",
-  },
-  {
-    id: "o2",
-    code: "JOR-2026-042",
-    proposalId: "p2",
-    groupId: "g2",
-    activity: "Surf en familia",
-    date: "2026-12-16",
-    shift: "Tarde",
-    startTime: "16:00",
-    endTime: "18:30",
-    participants: 12,
-    blocks: 1,
-    status: "borrador",
-    seaStatus: "pendiente",
-    seaNotes: "Coordinación evaluará el mar el mismo día a las 14:00.",
-    meetingPoint: "Puesto Sudestada · Playa Grande",
-    total: 288000,
-    createdAt: "2026-12-12T15:30:00-03:00",
-  },
-  {
-    id: "o3",
-    code: "JOR-2026-043",
-    proposalId: "p3",
-    groupId: "g3",
-    activity: "Peque Surf",
-    date: "2026-12-17",
-    shift: "Mañana",
-    startTime: "10:00",
-    endTime: "12:00",
-    participants: 16,
-    blocks: 1,
-    status: "confirmada",
-    seaStatus: "restringido",
-    seaNotes: "Actividad solo en zona de espuma, cerca de la orilla.",
-    meetingPoint: "Puesto Sudestada · Playa Grande",
-    total: 352000,
-    createdAt: "2026-12-10T13:00:00-03:00",
-  },
-  {
-    id: "o4",
-    code: "JOR-2026-044",
-    proposalId: "p5",
-    groupId: "g4",
-    activity: "Aguas abiertas",
-    date: "2026-12-18",
-    shift: "Mañana",
-    startTime: "08:30",
-    endTime: "11:00",
-    participants: 18,
-    blocks: 1,
-    status: "confirmada",
-    seaStatus: "pendiente",
-    seaNotes: "No confirmar hasta validar parte y cuadrilla habilitada.",
-    meetingPoint: "Puesto Sudestada · Playa Grande",
-    total: 540000,
-    createdAt: "2026-12-13T10:00:00-03:00",
-  },
-];
-
+/** Inventario de ejemplo del catálogo. Los trajes largos se reservan antes que los cortos. */
 function buildInventory(): InventoryItem[] {
-  const boards = Array.from({ length: 30 }, (_, index): InventoryItem => ({
-    id: `tab-${String(index + 1).padStart(2, "0")}`,
-    assetCode: `TAB-${String(index + 1).padStart(3, "0")}`,
-    name: index < 24 ? "Softboard escuela" : "Tabla evolutiva",
-    category: "Tabla",
-    size: index < 12 ? "8'0\"" : index < 24 ? "7'0\"" : "6'6\"",
-    status: index === 27 ? "dañado" : index === 28 ? "mantenimiento" : "disponible",
-    condition: index % 5 === 0 ? "Regular" : "Bueno",
-    purchaseDate: "2025-11-20",
-  }));
-  const sups = Array.from({ length: 8 }, (_, index): InventoryItem => ({
-    id: `sup-${String(index + 1).padStart(2, "0")}`,
-    assetCode: `SUP-${String(index + 1).padStart(3, "0")}`,
-    name: "Tabla SUP all around",
-    category: "SUP",
-    size: "10'6\"",
-    status: "disponible",
-    condition: "Bueno",
-    purchaseDate: "2026-01-12",
-  }));
-  const suitSizes = ["8", "10", "12", "S", "M", "L", "XL"];
-  const suits = Array.from({ length: 40 }, (_, index): InventoryItem => ({
-    id: `tra-${String(index + 1).padStart(2, "0")}`,
-    assetCode: `TRA-${String(index + 1).padStart(3, "0")}`,
-    name: "Traje de neoprene 3/2",
-    category: "Traje",
-    size: suitSizes[index % suitSizes.length] ?? "M",
-    status: index === 39 ? "mantenimiento" : "disponible",
-    condition: index % 7 === 0 ? "Regular" : "Bueno",
-    purchaseDate: "2025-10-05",
-  }));
-  return [...boards, ...sups, ...suits];
+  return [
+    ...stock("Tabla", "Tabla soft", "TAB", [["6 pies", 6], ["7 pies", 12], ["8 pies", 18], ["9 pies", 14]]),
+    ...stock("SUP", "Tabla de SUP", "SUP", [[`10'6"`, 2], [`11'6"`, 2]]),
+    ...stock("Traje", "Traje largo", "TRA", [["XS", 10], ["S", 16], ["M", 20], ["L", 16], ["XL", 8]]),
+    ...stock("Traje", "Traje corto", "TRA", [["XS", 4], ["S", 7], ["M", 8], ["L", 7], ["XL", 4]], 70),
+    ...stock("Chaleco", "Chaleco", "CHA", [["Único", 20]]),
+    ...stock("Boya", "Boya de aguas abiertas", "BOY", [["Única", 15]]),
+    ...stock("Material", "Kit de material didáctico Peque Surf", "KIT", [["Único", 1]]),
+  ];
 }
 
-const crew: CrewMember[] = [
-  { id: "c1", profileId: "demo-profe", fullName: "Nico Ferreyra", phone: "+54 9 223 555-0103", role: "profe", specialties: ["surf", "natación"], dayRate: 45000, active: true },
-  { id: "c2", profileId: null, fullName: "Lucía Pereyra", phone: "+54 9 223 555-0111", role: "profe", specialties: ["surf", "guardavidas"], dayRate: 45000, active: true },
-  { id: "c3", profileId: null, fullName: "Tomás Gil", phone: "+54 9 223 555-0112", role: "profe", specialties: ["surf", "peques"], dayRate: 42000, active: true },
-  { id: "c4", profileId: null, fullName: "Mora Silva", phone: "+54 9 223 555-0113", role: "profe", specialties: ["surf", "SUP"], dayRate: 44000, active: true },
-  { id: "c5", profileId: null, fullName: "Franco Vera", phone: "+54 9 223 555-0114", role: "profe", specialties: ["surf", "natación", "guardavidas"], dayRate: 48000, active: true },
-  { id: "c6", profileId: null, fullName: "Agustina Rey", phone: "+54 9 223 555-0115", role: "profe", specialties: ["surf", "peques"], dayRate: 42000, active: true },
-  { id: "c7", profileId: null, fullName: "Bruno Costa", phone: "+54 9 223 555-0116", role: "profe", specialties: ["surf", "SUP"], dayRate: 43000, active: true },
-  { id: "c8", profileId: null, fullName: "Emma Ruiz", phone: "+54 9 223 555-0117", role: "profe", specialties: ["natación", "guardavidas"], dayRate: 48000, active: true },
-  { id: "c9", profileId: null, fullName: "Vicky Luna", phone: "+54 9 223 555-0118", role: "guardavida", specialties: ["guardavidas", "primeros auxilios"], dayRate: 40000, active: true },
-  { id: "c10", profileId: null, fullName: "Diego Sanz", phone: "+54 9 223 555-0119", role: "guardavida", specialties: ["guardavidas", "natación"], dayRate: 40000, active: true },
-  { id: "c11", profileId: null, fullName: "Ana Castro", phone: "+54 9 223 555-0120", role: "guardavida", specialties: ["guardavidas", "primeros auxilios"], dayRate: 40000, active: true },
+const SPECIALTIES: string[][] = [
+  ["surf", "natación"],
+  ["surf", "educación física"],
+  ["surf", "guardavidas"],
+  ["surf", "educación física"],
+  ["natación", "guardavidas"],
+  ["surf", "natación"],
+  ["surf", "educación física", "guardavidas"],
+  ["surf"],
+  ["natación", "guardavidas"],
 ];
+const crew: CrewMember[] = SPECIALTIES.map((specialties, index) => ({
+  id: `c${index + 1}`,
+  profileId: index === 0 ? "demo-profe" : index === 1 ? "demo-profe-2" : null,
+  fullName: `Profe ${"ABCDEFGHI"[index]}`,
+  phone: `+54 9 223 555-01${String(index + 11)}`,
+  specialties,
+  active: true,
+}));
 
-const assignments: CrewAssignment[] = [
-  { id: "a1", orderId: "o1", crewMemberId: "c1", role: "profe", amount: 45000, settled: false },
-  { id: "a2", orderId: "o1", crewMemberId: "c2", role: "profe", amount: 45000, settled: false },
-  { id: "a3", orderId: "o1", crewMemberId: "c3", role: "profe", amount: 42000, settled: false },
-  { id: "a4", orderId: "o1", crewMemberId: "c9", role: "guardavida", amount: 40000, settled: false },
-  { id: "a5", orderId: "o1", crewMemberId: "c10", role: "guardavida", amount: 40000, settled: false },
-  { id: "a6", orderId: "o2", crewMemberId: "c4", role: "profe", amount: 44000, settled: false },
-  { id: "a7", orderId: "o2", crewMemberId: "c6", role: "profe", amount: 42000, settled: false },
-  { id: "a8", orderId: "o2", crewMemberId: "c7", role: "profe", amount: 43000, settled: false },
-  { id: "a9", orderId: "o2", crewMemberId: "c11", role: "guardavida", amount: 40000, settled: false },
-  { id: "a10", orderId: "o4", crewMemberId: "c1", role: "profe", amount: 45000, settled: false },
-  { id: "a11", orderId: "o4", crewMemberId: "c5", role: "profe", amount: 48000, settled: false },
-  { id: "a12", orderId: "o4", crewMemberId: "c8", role: "profe", amount: 48000, settled: false },
-  { id: "a13", orderId: "o4", crewMemberId: "c9", role: "guardavida", amount: 40000, settled: false },
-];
+type Person = [weightKg: number, wetsuitSize: string, age: number];
+const people = (count: number, person: Person): Person[] => Array.from({ length: count }, () => person);
 
-function reservationsFor(orderId: string, itemIds: string[]): EquipmentReservation[] {
-  return itemIds.map((itemId, index) => ({
-    id: `r-${orderId}-${index}`,
-    orderId,
-    itemId,
-    createdAt: "2026-12-13T12:00:00-03:00",
-  }));
-}
+export function createDemoData(now = new Date()): OperationsData {
+  const today = toDateKey(now);
+  const at = (offset: number, hour = 10) => new Date(`${addDays(today, offset)}T${String(hour).padStart(2, "0")}:00:00-03:00`);
+  const day = (offset: number) => addDays(today, offset);
+  // Primer sábado a partir de pasado mañana: ahí vive el caso de aceptación.
+  let saturdayOffset = 3;
+  while (new Date(`${day(saturdayOffset)}T12:00:00Z`).getUTCDay() !== 6) saturdayOffset += 1;
+  const saturday = day(saturdayOffset);
 
-const o1Items = [
-  ...Array.from({ length: 24 }, (_, index) => `tab-${String(index + 1).padStart(2, "0")}`),
-  ...Array.from({ length: 24 }, (_, index) => `tra-${String(index + 1).padStart(2, "0")}`),
-];
-const o2Items = [
-  ...Array.from({ length: 12 }, (_, index) => `tab-${String(index + 1).padStart(2, "0")}`),
-  ...Array.from({ length: 12 }, (_, index) => `tra-${String(index + 25).padStart(2, "0")}`),
-];
+  let data: OperationsData = {
+    groups, proposals: [], orders: [], members: [], inventory: buildInventory(), reservations: [], crew, assignments: [],
+    seaReports: [], movements: [], damages: [], settlements: [], adjustments: [], commands: [], changeProposals: [],
+  };
 
-export function createDemoData(): OperationsData {
-  return JSON.parse(
-    JSON.stringify({
-      groups,
-      proposals,
-      orders,
-      members: [
-        { id: "m1", orderId: "o1", fullName: "Benjamín Acuña", age: 13, wetsuitSize: "M", experience: "Primera vez", medicalNotes: "" },
-        { id: "m2", orderId: "o1", fullName: "Catalina Bravo", age: 14, wetsuitSize: "S", experience: "Principiante", medicalNotes: "Asma leve; lleva inhalador." },
-        { id: "m3", orderId: "o1", fullName: "Dante Correa", age: 13, wetsuitSize: "M", experience: "Primera vez", medicalNotes: "" },
-        { id: "m4", orderId: "o1", fullName: "Emilia Duarte", age: 15, wetsuitSize: "M", experience: "Intermedio", medicalNotes: "" },
-        { id: "m5", orderId: "o1", fullName: "Felipe Echeverría", age: 14, wetsuitSize: "L", experience: "Principiante", medicalNotes: "" },
-        { id: "m6", orderId: "o1", fullName: "Guadalupe Flores", age: 12, wetsuitSize: "S", experience: "Primera vez", medicalNotes: "" },
-      ],
-      inventory: buildInventory(),
-      reservations: [...reservationsFor("o1", o1Items), ...reservationsFor("o2", o2Items)],
-      crew,
-      assignments,
-      movements: [
-        { id: "mov1", orderId: "o1", type: "factura", concept: "Factura interna FC-0084", amount: 720000, direction: "informativo", method: "Interno", date: "2026-12-07", createdAt: "2026-12-07T10:00:00-03:00" },
-        { id: "mov2", orderId: "o1", type: "cobro", concept: "Seña Colegio San Martín", amount: 360000, direction: "entrada", method: "Transferencia", date: "2026-12-08", createdAt: "2026-12-08T15:00:00-03:00" },
-        { id: "mov3", orderId: "o2", type: "factura", concept: "Factura interna FC-0087", amount: 288000, direction: "informativo", method: "Interno", date: "2026-12-13", createdAt: "2026-12-13T10:00:00-03:00" },
-        { id: "mov4", orderId: "o2", type: "cobro", concept: "Pago total Estudio Río", amount: 288000, direction: "entrada", method: "Transferencia", date: "2026-12-14", createdAt: "2026-12-14T09:30:00-03:00" },
-        { id: "mov5", orderId: "o3", type: "cobro", concept: "Anticipo Familias en la orilla", amount: 100000, direction: "entrada", method: "Efectivo", date: "2026-12-12", createdAt: "2026-12-12T18:00:00-03:00" },
-      ],
-      damages: [
-        { id: "d1", itemId: "tab-28", orderId: null, description: "Quilla lateral despegada. No usar hasta reparar.", status: "abierto", estimatedCost: 18000, reportedAt: "2026-12-13T16:00:00-03:00" },
-      ],
-    } satisfies OperationsData),
-  ) as OperationsData;
+  const quote = (input: ProposalInput, created: Date) => {
+    const proposal = createProposal(data, input, created);
+    data = sendBudget(proposal.data, proposal.proposalId, created);
+    return proposal.proposalId;
+  };
+  const list = (target: { orderId: string } | { proposalId: string }, persons: Person[], when: Date) => {
+    persons.forEach(([weightKg, wetsuitSize, age], index) => {
+      data = addMember(
+        data,
+        { ...target, fullName: `Integrante ${index + 1}`, age, weightKg, wetsuitSize, experience: index % 4 === 0 ? "Principiante" : "Primera vez", medicalNotes: index === 1 ? "Asma leve; lleva inhalador." : "" },
+        when,
+      );
+    });
+  };
+  /** Recorre el camino real: solicitud, presupuesto, aprobación y seña. */
+  const confirm = (input: ProposalInput, created: Date, persons: Person[] = []) => {
+    const proposalId = quote(input, created);
+    list({ proposalId }, persons, created);
+    data = approveProposal(data, proposalId, new Date(created.getTime() + 20 * 3_600_000));
+    const result = registerDeposit(data, proposalId, { method: "Transferencia" }, new Date(created.getTime() + 44 * 3_600_000));
+    data = result.data;
+    return result.orderId;
+  };
+  const finish = (orderId: string, when: Date) => {
+    const order = data.orders.find((item) => item.id === orderId);
+    data.members.filter((item) => item.orderId === orderId).forEach((member, index) => {
+      data = setAttendance(data, member.id, index !== 2);
+    });
+    for (const assignment of data.assignments.filter((item) => item.orderId === orderId)) {
+      data = saveCrewHours(data, assignment.id, order?.blocks ?? 1);
+    }
+    data = confirmReturn(data, orderId);
+    if (order && order.total > order.depositAmount) {
+      data = addManualMovement(data, { orderId, type: "cobro", concept: `Saldo ${order.code}`, amount: order.total - order.depositAmount, method: "Transferencia", direction: "entrada", date: toDateKey(when) }, when);
+    }
+    data = closeOrder(data, orderId, when);
+  };
+  const base = { minAge: 12, maxAge: 15, notes: "" };
+  const adults: Person[] = [[70, "M", 30], [72, "M", 34], [80, "L", 41], [84, "L", 28]];
+
+  // ── Jornadas cerradas: alimentan la facturación interna y las liquidaciones por quincena.
+  const supClosed = confirm({ ...base, groupId: "g4", activity: "SUP", requestedDate: day(-20), shift: "Mañana", participants: 4, blocks: 1, minAge: 16, maxAge: 38, notes: "Travesía corta dentro de la escollera." }, at(-28), adults);
+  data = setSeaReport(data, { date: day(-20), shift: "Mañana", status: "apto", notes: "Mar planchado, viento leve del oeste." }, at(-20, 7));
+  finish(supClosed, at(-20, 13));
+
+  const schoolClosed = confirm({ ...base, groupId: "g1", activity: "Surf en grupo", requestedDate: day(-18), shift: "Mañana", participants: 12, blocks: 2, notes: "Primera salida del colegio." }, at(-27), [...people(8, [50, "S", 13]), ...people(4, [62, "M", 15])]);
+  data = setSeaReport(data, { date: day(-18), shift: "Mañana", status: "apto", notes: "Olas de medio metro, ideales para iniciación." }, at(-18, 7));
+  finish(schoolClosed, at(-18, 13));
+
+  const pastClass = createIndividualClass(data, { studentName: "Alumno 1", activity: "Surf en grupo", date: day(-19), shift: "Tarde", age: 29, weightKg: 61, wetsuitSize: "M" }, at(-21));
+  data = addManualMovement(pastClass.data, { orderId: pastClass.orderId, type: "cobro", concept: "Clase individual Alumno 1", amount: 45000, method: "Efectivo", direction: "entrada", date: day(-19) }, at(-19, 15));
+  finish(pastClass.orderId, at(-19, 19));
+
+  // Liquidaciones: una pagada con un ajuste todavía sin aplicar, una emitida y el resto en borrador.
+  const drafts = getDraftSettlements(data).sort((a, b) => a.period.localeCompare(b.period));
+  const first = drafts.find((item) => item.crewMemberId === "c1");
+  if (first) {
+    data = issueSettlement(data, "c1", first.period, at(-12));
+    const issued = data.settlements[0];
+    if (issued) {
+      data = paySettlement(data, issued.id, "Transferencia", at(-10));
+      data = addSettlementAdjustment(data, issued.id, 9000, "Media hora de armado que no se había cargado", at(-8));
+    }
+  }
+  const second = drafts.find((item) => item.crewMemberId === "c2");
+  if (second) data = issueSettlement(data, "c2", second.period, at(-12));
+
+  // ── En alerta hace más de 15 días sin acuerdo: corresponde la devolución total.
+  const stuck = confirm({ ...base, groupId: "g3", activity: "Surf en grupo", requestedDate: day(-16), shift: "Tarde", participants: 10, blocks: 1, minAge: 24, maxAge: 52, notes: "Jornada de integración." }, at(-24));
+  data = setSeaReport(data, { date: day(-16), shift: "Tarde", status: "no_apto", notes: "Sudestada fuerte, bandera roja todo el día." }, at(-16, 9));
+
+  // ── Ayer a la tarde: jornada realizada, falta el cierre.
+  confirm({ ...base, groupId: "g3", activity: "SUP", requestedDate: day(-1), shift: "Tarde", participants: 4, blocks: 1, minAge: 24, maxAge: 52, notes: "Segundo encuentro del equipo." }, at(-8), adults);
+  data = setSeaReport(data, { date: day(-1), shift: "Tarde", status: "apto", notes: "Viento suave, sin rompiente en la escollera." }, at(-1, 13));
+
+  // ── Caso de aceptación: el sábado a la mañana ya hay una orden de 14 y dos clases individuales.
+  const saturdayOrder = confirm({ ...base, groupId: "g2", activity: "Surf en grupo", requestedDate: saturday, shift: "Mañana", participants: 14, blocks: 1, minAge: 18, maxAge: 24, notes: "Salida del centro de estudiantes." }, at(-6), [...people(9, [60, "M", 20]), ...people(5, [85, "L", 22])]);
+  const classes = ["Alumno 2", "Alumno 3"].map((studentName) => {
+    const result = createIndividualClass(data, { studentName, activity: "Surf en grupo", date: saturday, shift: "Mañana", age: 31, weightKg: 70, wetsuitSize: "M" }, at(-2));
+    data = result.data;
+    return result.orderId;
+  });
+  // El colegio de 26 ya aprobó y cargó su lista: al registrar la seña faltan 3 trajes talle M.
+  const school = quote({ ...base, groupId: "g1", activity: "Surf en grupo", requestedDate: saturday, shift: "Mañana", participants: 26, blocks: 1, notes: "Dos divisiones juntas un sábado a la mañana." }, at(-2));
+  list({ proposalId: school }, [...people(7, [60, "M", 14]), ...people(12, [54, "M", 13]), [82, "M", 15], ...people(6, [85, "L", 15])], at(-1));
+  data = approveProposal(data, school, new Date(now.getTime() - 20 * 3_600_000));
+
+  // ── Orden vigente del colegio, con cupo completo.
+  const active = confirm({ ...base, groupId: "g1", activity: "Surf en grupo", requestedDate: day(saturdayOffset + 3), shift: "Tarde", participants: 16, blocks: 2, notes: "Dos bloques con pausa para hidratación." }, at(-5), [...people(10, [52, "S", 13]), ...people(6, [64, "M", 15])]);
+
+  // ── Aguas abiertas con el mar recién marcado no apto: se reprograma una vez sin costo.
+  const openWater = confirm({ ...base, groupId: "g4", activity: "Aguas abiertas", requestedDate: day(saturdayOffset + 1), shift: "Tarde", participants: 6, blocks: 1, minAge: 16, maxAge: 38, notes: "Circuito de 800 m con boyas." }, at(-6), [...people(3, [68, "M", 27]), ...people(3, [80, "L", 33])]);
+  const seaTime = at(0, 8);
+  data = setSeaReport(data, { date: day(saturdayOffset + 1), shift: "Tarde", status: "no_apto", notes: "Parte de coordinación: mar de fondo. No se sale." }, seaTime);
+  data = setSeaReport(data, { date: day(1), shift: "Mañana", status: "restringido", notes: "Solo orilla: corriente lateral marcada." }, seaTime);
+
+  // ── Solicitudes en curso, una por estado.
+  const family = createProposal(data, { ...base, groupId: "g5", activity: "Surf en familia", requestedDate: day(10), shift: "Mediodía", participants: 8, blocks: 1, minAge: 6, maxAge: 46, notes: "Pedido original de dos familias." }, at(-3));
+  data = sendBudget(family.data, family.proposalId, at(-3));
+  data = createProposalVersion(data, family.proposalId, { ...base, groupId: "g5", activity: "Surf en familia", requestedDate: day(10), shift: "Mediodía", participants: 6, blocks: 1, minAge: 6, maxAge: 46, snack: true, notes: "Bajan dos integrantes y suman refrigerio." }, at(-1)).data;
+  data = createProposal(data, { ...base, groupId: "g5", activity: "Peque Surf", requestedDate: day(12), shift: "Mañana", participants: 4, blocks: 1, minAge: 4, maxAge: 7, notes: "Consulta recién recibida." }, at(0, 8)).data;
+  const graduates = quote({ ...base, groupId: "g6", activity: "Surf en grupo", requestedDate: day(15), shift: "Mañana", participants: 20, blocks: 2, minAge: 17, maxAge: 18, notes: "Viaje de egresados." }, at(-2));
+  data = requestChanges(data, graduates, "Piden pasar a la tarde y sumar refrigerio.", at(-1));
+  const lapsed = quote({ ...base, groupId: "g4", activity: "SUP", requestedDate: day(11), shift: "Tarde", participants: 4, blocks: 1, minAge: 16, maxAge: 38, extraLifeguards: 1, notes: "Piden un guardavidas extra." }, at(-5));
+  data = approveProposal(data, lapsed, at(-4));
+  quote({ ...base, groupId: "g7", activity: "SUP", requestedDate: day(20), shift: "Tarde", participants: 4, blocks: 1, minAge: 25, maxAge: 35, notes: "Consulta sin respuesta del grupo." }, at(-9));
+
+  // ── Un daño abierto deja la tabla fuera de reserva.
+  data = {
+    ...data,
+    damages: [{ id: "d1", itemId: "tab-050", orderId: null, description: "Quilla lateral despegada. No usar hasta reparar.", repairCost: 18000, status: "en_reparacion", reportedAt: at(-2).toISOString(), repairedAt: null }],
+    inventory: data.inventory.map((item) => (item.id === "tab-050" ? { ...item, status: "en_reparacion" } : item)),
+  };
+
+  // ── Semilla del alcance reforzado. Son antecedentes: se cargan tal cual y no se vuelven a ejecutar,
+  // así los cupos, cantidades y correlativos de arriba quedan como están.
+  const coordination = { actorId: "demo-coordinacion", actorName: "Coordinación Demo" };
+  const seaReport = data.seaReports.find((item) => item.date === day(saturdayOffset + 1) && item.shift === "Tarde");
+  const applied = (revision: number, type: string, label: string, event: string, targetId: string | null, when: Date): Command => ({
+    id: `cmd-000${revision}`, type, label, targetId, ...coordination, status: "aplicado", revision, event, reason: null, createdAt: when.toISOString(),
+  });
+  const commands: Command[] = [
+    applied(1, "create_proposal", "Registrar solicitud", "SolicitudRegistrada", data.orders.find((item) => item.id === saturdayOrder)?.proposalId ?? null, at(-6)),
+    applied(2, "register_deposit", "Registrar seña y confirmar", "SeñaRegistrada", saturdayOrder, at(-4, 6)),
+    applied(3, "create_individual_class", "Cargar clase individual", "ClaseIndividualConfirmada", classes[0] ?? null, at(-2)),
+    applied(4, "close_order", "Cerrar jornada", "JornadaCerrada", schoolClosed, at(-18, 13)),
+    applied(5, "set_sea_report", "Marcar estado del mar", "MarMarcado", seaReport?.id ?? null, seaTime),
+    { id: "cmd-0006", type: "reschedule_order", label: "Reprogramar o mover turno", targetId: stuck, ...coordination, status: "rechazado", revision: null, event: null, reason: "No hay equipo y cuadrilla disponibles en ese turno", createdAt: at(-9).toISOString() },
+  ];
+  const member = data.members.find((item) => item.orderId === active && item.wetsuitSize === "M");
+  const change = (id: string, fields: Partial<ChangeProposal>): ChangeProposal => ({
+    id, kind: "cambiar_talle", orderId: active, memberId: null, wetsuitSize: null, date: null, shift: null, reason: "", status: "pendiente",
+    createdBy: "demo-responsable", createdByName: "Responsable Colegio", reviewedBy: null, reviewedByName: null, reviewNote: "", createdAt: at(-1).toISOString(), reviewedAt: null,
+    ...fields,
+  });
+  const changeProposals: ChangeProposal[] = [
+    change("chg-0001", { memberId: member?.id ?? null, wetsuitSize: "L", reason: "Avisaron que el talle M le queda chico." }),
+    change("chg-0002", {
+      kind: "mover_turno", date: saturday, shift: "Mañana", reason: "Prefieren salir el sábado a la mañana.", status: "rechazada",
+      reviewedBy: "demo-coordinacion", reviewedByName: "Coordinación Demo", reviewNote: "Ese turno ya no tiene cupo de profes ni de trajes.",
+      createdAt: at(-3).toISOString(), reviewedAt: at(-2).toISOString(),
+    }),
+  ];
+  void openWater;
+  return { ...data, commands: commands.reverse(), changeProposals };
 }

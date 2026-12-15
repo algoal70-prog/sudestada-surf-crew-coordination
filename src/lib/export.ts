@@ -1,5 +1,5 @@
-import type { Group, Order } from "@/types";
-import { formatDate } from "@/lib/format";
+import type { Group, Order, SeaStatus } from "@/types";
+import { formatDate, orderActivity, orderTitle, seaStatusLabels } from "@/lib/format";
 
 function icsDate(date: string, time: string) {
   return `${date.replaceAll("-", "")}T${time.replace(":", "")}00`;
@@ -7,8 +7,8 @@ function icsDate(date: string, time: string) {
 
 export function downloadOrderCalendar(order: Order, group?: Group) {
   const description = [
-    `Actividad: ${order.activity}`,
-    `Grupo: ${group?.name ?? "Sudestada"}`,
+    `Actividad: ${orderActivity(order)}`,
+    `Grupo: ${orderTitle(order, group)}`,
     `Participantes: ${order.participants}`,
     `Punto de encuentro: ${order.meetingPoint}`,
     "El estado del mar lo confirma coordinación antes de la salida.",
@@ -23,7 +23,7 @@ export function downloadOrderCalendar(order: Order, group?: Group) {
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
     `DTSTART;TZID=America/Argentina/Buenos_Aires:${icsDate(order.date, order.startTime)}`,
     `DTEND;TZID=America/Argentina/Buenos_Aires:${icsDate(order.date, order.endTime)}`,
-    `SUMMARY:${order.activity} — ${group?.name ?? order.code}`,
+    `SUMMARY:${orderActivity(order)} — ${orderTitle(order, group)}`,
     `LOCATION:${order.meetingPoint}`,
     `DESCRIPTION:${description}`,
     "END:VEVENT",
@@ -38,15 +38,15 @@ export function downloadOrderCalendar(order: Order, group?: Group) {
   URL.revokeObjectURL(url);
 }
 
-export function shareOrderByWhatsApp(order: Order, group?: Group) {
+export function shareOrderByWhatsApp(order: Order, group: Group | undefined, sea: SeaStatus) {
   const text = [
     `*Sudestada Escuela de Surf — ${order.code}*`,
-    `Hola ${group?.contactName ?? ""}, te compartimos los datos de la jornada:`,
+    `Hola ${group?.contactName ?? order.studentName ?? ""}, te compartimos los datos de la jornada:`,
     `📅 ${formatDate(order.date, { weekday: "long", day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" })}`,
     `⏰ ${order.startTime} a ${order.endTime} hs`,
-    `🏄 ${order.activity} · ${order.participants} participantes`,
+    `🏄 ${orderActivity(order)} · ${order.participants} ${order.participants === 1 ? "integrante" : "integrantes"} · ${order.blocks} ${order.blocks === 1 ? "bloque" : "bloques"}`,
     `📍 ${order.meetingPoint}`,
-    `🌊 Estado del mar: ${order.seaStatus === "apto" ? "apto" : order.seaStatus === "suspendido" ? "salida suspendida" : "a confirmar por coordinación"}`,
+    `🌊 ${seaStatusLabels[sea]}${order.status === "en_alerta" ? ". La jornada está en alerta: coordinamos la reprogramación sin costo." : ""}`,
     "Ante cualquier duda, respondé este mensaje.",
   ].join("\n");
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");

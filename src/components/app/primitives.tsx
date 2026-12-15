@@ -8,7 +8,7 @@ import {
   proposalStatusLabels,
   seaStatusLabels,
 } from "@/lib/format";
-import type { OrderStatus, ProposalStatus, SeaStatus } from "@/types";
+import type { OrderDisplayStatus, ProposalStatus, SeaStatus } from "@/types";
 
 export function PageHeader({
   eyebrow,
@@ -37,21 +37,22 @@ export function PageHeader({
   );
 }
 
-export function StatusBadge({ status }: { status: ProposalStatus | OrderStatus | SeaStatus }) {
+export function StatusBadge({ status, kind }: { status: ProposalStatus | OrderDisplayStatus | SeaStatus; kind?: "proposal" }) {
   const label =
-    status in proposalStatusLabels
+    kind === "proposal" && status in proposalStatusLabels
       ? proposalStatusLabels[status as ProposalStatus]
       : status in orderStatusLabels
-        ? orderStatusLabels[status as OrderStatus]
-        : seaStatusLabels[status as SeaStatus];
-  const tone =
-    ["aceptada", "convertida", "lista", "realizada", "rendida", "liquidada", "apto"].includes(status)
-      ? "border-success/20 bg-success-soft text-success"
-      : ["consulta", "cotizada", "borrador", "pendiente"].includes(status)
-        ? "border-warning/20 bg-warning-soft text-warning"
-        : ["suspendida", "suspendido"].includes(status)
-          ? "border-destructive/20 bg-destructive/10 text-destructive"
-          : "border-info/20 bg-info-soft text-info";
+        ? orderStatusLabels[status as OrderDisplayStatus]
+        : status in proposalStatusLabels
+          ? proposalStatusLabels[status as ProposalStatus]
+          : seaStatusLabels[status as SeaStatus];
+  const tone = ["confirmada", "cerrada", "apto", "reprogramada", "realizada"].includes(status)
+    ? "border-success/20 bg-success-soft text-success"
+    : ["solicitud", "presupuestada", "aprobada_sin_sena", "pendiente", "restringido", "en_curso"].includes(status)
+      ? "border-warning/20 bg-warning-soft text-warning"
+      : ["en_alerta", "no_apto", "confirmada_faltantes", "cambios_pedidos"].includes(status)
+        ? "border-accent/40 bg-accent/20 text-foreground"
+        : "border-border bg-muted text-muted-foreground";
   return <Badge variant="outline" className={cn("rounded-full px-2.5 font-semibold", tone)}>{label}</Badge>;
 }
 

@@ -1,139 +1,99 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  CalendarDays,
-  CircleDollarSign,
-  ClipboardCheck,
-  FilePlus2,
-  PackageCheck,
-  ShieldCheck,
-  Users,
-  Waves,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CircleDollarSign, ClipboardCheck, FilePlus2, HandCoins, PackageCheck, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { OrderCard } from "@/components/app/order-card";
-import { PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
+import { EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
+import { useNow } from "@/hooks/use-now";
 import { useVisibleData } from "@/hooks/use-visible-data";
-import { getBalance, getCrewRequirements } from "@/lib/business";
-import { currency, formatDate, roleLabels } from "@/lib/format";
+import { getBalance, getDraftSettlements, getOrderStatus, getProposalStatus, isActiveOrder, isLatestVersion } from "@/lib/business";
+import { currency, formatDate } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/_authenticated/")({
   component: DashboardPage,
-  head: () => pageHead("Panel general", "Jornadas, mar, equipo, cuadrillas y cobranzas de Sudestada en una sola vista."),
+  head: () => pageHead("Panel general", "Órdenes vigentes, faltantes, alertas del mar, señas pendientes y cierres de Sudestada en una sola vista."),
 });
 
 function DashboardPage() {
   const { data, profile } = useVisibleData();
-  const upcoming = data.orders.filter((order) => !["liquidada", "suspendida"].includes(order.status));
-  const nextOrder = upcoming[0];
-  const nextGroup = data.groups.find((group) => group.id === nextOrder?.groupId);
-  const collected = data.movements.filter((item) => item.type === "cobro").reduce((sum, item) => sum + item.amount, 0);
-  const pending = data.orders.reduce((sum, order) => sum + getBalance(order, data.movements), 0);
-  const availableBoards = data.inventory.filter((item) => item.category === "Tabla" && item.status === "disponible").length;
-  const unsettled = data.assignments.filter((item) => !item.settled).reduce((sum, item) => sum + item.amount, 0);
+  const now = useNow();
+  const active = data.orders.filter(isActiveOrder).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+  const firstName = profile.fullName.split(" ")[0];
+  const cards = (orders = active, resources = false) => orders.length
+    ? <div className="grid gap-3 lg:grid-cols-2">{orders.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} showResources={resources} />)}</div>
+    : <EmptyState title="Sin órdenes vigentes" description="Cuando haya una orden confirmada va a aparecer acá." />;
 
   if (profile.role === "equipo") {
+    const toCheck = active.filter((order) => getOrderStatus(order, now) === "realizada" && !order.returnChecked);
     return (
       <div className="animate-rise-in">
-        <PageHeader eyebrow="Inventario al día" title={`Hola, ${profile.fullName.split(" ")[0]}`} description="Estado del equipo, reservas por turno y reparaciones pendientes." />
+        <PageHeader eyebrow="Inventario al día" title={`Hola, ${firstName}`} description="Reservas por turno, devoluciones por controlar y reparaciones." />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Tablas disponibles" value={String(availableBoards)} detail="Listas para reservar" icon={<Waves className="size-4" />} />
-          <StatCard label="Trajes disponibles" value={String(data.inventory.filter((item) => item.category === "Traje" && item.status === "disponible").length)} detail="Todos los talles" icon={<PackageCheck className="size-4" />} />
-          <StatCard label="Reservas activas" value={String(data.reservations.length)} detail="Equipo asignado a jornadas" icon={<CalendarDays className="size-4" />} />
-          <StatCard label="Daños abiertos" value={String(data.damages.filter((item) => item.status !== "resuelto").length)} detail="Requieren seguimiento" icon={<ClipboardCheck className="size-4" />} tone="warning" />
+          <StatCard label="Tablas" value={String(data.inventory.filter((item) => item.category === "Tabla" && item.status === "disponible").length)} detail="En condiciones" icon={<Waves className="size-4" />} />
+          <StatCard label="Trajes" value={String(data.inventory.filter((item) => item.category === "Traje" && item.status === "disponible").length)} detail="En condiciones" icon={<PackageCheck className="size-4" />} />
+          <StatCard label="Por controlar" value={String(toCheck.length)} detail="Devoluciones pendientes" icon={<ClipboardCheck className="size-4" />} tone="warning" />
+          <StatCard label="En reparación" value={String(data.damages.filter((item) => item.status === "en_reparacion").length)} detail="Fuera de reserva" icon={<AlertTriangle className="size-4" />} />
         </div>
-        <div className="mt-6"><Card className="py-0 shadow-soft"><CardHeader><CardTitle className="font-display text-2xl uppercase">Próximas salidas con equipo</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">{upcoming.slice(0, 4).map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} />)}</CardContent></Card></div>
+        <h2 className="mb-3 mt-8 font-display text-2xl font-semibold uppercase">Órdenes con equipo reservado</h2>
+        {cards(active, true)}
       </div>
     );
   }
 
   if (profile.role === "profe") {
+    const drafts = getDraftSettlements(data);
+    const pending = active.filter((order) => getOrderStatus(order, now) === "realizada");
     return (
       <div className="animate-rise-in">
-        <PageHeader eyebrow={profile.specialty ?? "Cuadrilla Sudestada"} title={`Hola, ${profile.fullName.split(" ")[0]}`} description="Tus próximas jornadas, horarios y liquidaciones." />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <StatCard label="Jornadas asignadas" value={String(upcoming.length)} detail="En tu calendario" icon={<CalendarDays className="size-4" />} />
-          <StatCard label="Próxima salida" value={nextOrder ? formatDate(nextOrder.date, { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" }) : "—"} detail={nextOrder?.startTime ?? "Sin asignaciones"} icon={<Waves className="size-4" />} />
-          <StatCard label="Por liquidar" value={currency.format(unsettled)} detail="Antes de gastos" icon={<CircleDollarSign className="size-4" />} tone="success" />
+        <PageHeader eyebrow={profile.specialty ?? "Cuadrilla Sudestada"} title={`Hola, ${firstName}`} description="Tus turnos, los presentes y horas que te falta cargar y tu liquidación." />
+        <div className="grid grid-cols-3 gap-3">
+          <StatCard label="Turnos" value={String(active.length)} detail="Asignados" icon={<CalendarDays className="size-4" />} />
+          <StatCard label="Por cerrar" value={String(pending.length)} detail="Cargá presentes y horas" icon={<ClipboardCheck className="size-4" />} tone="warning" />
+          <StatCard label="En borrador" value={currency.format(drafts.reduce((sum, item) => sum + item.total, 0))} detail="Próxima liquidación" icon={<HandCoins className="size-4" />} tone="success" />
         </div>
-        <div className="mt-6 grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} showResources={false} />)}</div>
+        <h2 className="mb-3 mt-8 font-display text-2xl font-semibold uppercase">Mis turnos</h2>
+        {cards()}
       </div>
     );
   }
 
   if (profile.role === "responsable") {
+    const open = data.proposals.filter((item) => isLatestVersion(item, data.proposals) && ["presupuestada", "aprobada_sin_sena", "cambios_pedidos", "solicitud"].includes(getProposalStatus(item, now)));
     return (
       <div className="animate-rise-in">
-        <PageHeader eyebrow="Seguimiento de tu grupo" title={`Hola, ${profile.fullName.split(" ")[0]}`} description="Consultá tus propuestas, próximas jornadas y lista de integrantes." />
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard label="Propuestas" value={String(data.proposals.length)} detail="Consultas y presupuestos" icon={<FilePlus2 className="size-4" />} />
-          <StatCard label="Jornadas" value={String(data.orders.length)} detail="De tus grupos" icon={<CalendarDays className="size-4" />} />
-        </div>
-        <h2 className="mb-3 mt-8 font-display text-2xl font-semibold uppercase">Tus próximas jornadas</h2>
-        <div className="grid gap-3 lg:grid-cols-2">{upcoming.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} showResources={false} />)}</div>
+        <PageHeader eyebrow="Seguimiento de tu grupo" title={`Hola, ${firstName}`} description="Tus presupuestos, tus órdenes y la lista de integrantes." />
+        {open.length ? <div className="mb-8 grid gap-3 lg:grid-cols-2">{open.map((proposal) => <Link key={proposal.id} to="/propuestas/$id" params={{ id: proposal.id }} className="group block rounded-2xl border bg-card p-4 shadow-soft"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{proposal.activity} · {proposal.participants} integrantes</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(proposal.requestedDate)} · {proposal.shift}</p></div><StatusBadge status={getProposalStatus(proposal, now)} kind="proposal" /></div><p className="mt-3 flex items-center justify-between font-display text-2xl font-semibold">{currency.format(proposal.total)}<ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" /></p></Link>)}</div> : null}
+        <h2 className="mb-3 font-display text-2xl font-semibold uppercase">Tus órdenes</h2>
+        {cards()}
       </div>
     );
   }
 
+  const attention = active.filter((order) => ["confirmada_faltantes", "en_alerta"].includes(order.status) || getOrderStatus(order, now) === "realizada");
+  const waiting = data.proposals.filter((item) => isLatestVersion(item, data.proposals) && getProposalStatus(item, now) === "aprobada_sin_sena");
+  const pending = data.orders.reduce((sum, order) => sum + getBalance(order, data.movements), 0);
+  const today = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" }).format(now);
   return (
     <div className="animate-rise-in">
-      <PageHeader
-        eyebrow="Lunes 14 de diciembre · Temporada 2026"
-        title={`Buenos días, ${profile.fullName.split(" ")[0]}`}
-        description="Esto es lo que necesita tu atención antes de la próxima salida."
-        actions={<Button asChild className="rounded-xl"><Link to="/propuestas"><FilePlus2 className="size-4" /> Nueva propuesta</Link></Button>}
-      />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <StatCard label="Jornadas activas" value={String(upcoming.length)} detail="4 grupos esta semana" icon={<CalendarDays className="size-4" />} />
-        <StatCard label="Participantes" value={String(upcoming.reduce((sum, order) => sum + order.participants, 0))} detail="En las próximas salidas" icon={<Users className="size-4" />} />
-        <StatCard label="Cobrado" value={currency.format(collected)} detail="Ingresos registrados" icon={<CircleDollarSign className="size-4" />} tone="success" />
-        <StatCard label="Saldo pendiente" value={currency.format(pending)} detail="De órdenes abiertas" icon={<CircleDollarSign className="size-4" />} tone="warning" />
+      <PageHeader eyebrow={today} title={`Hola, ${firstName}`} description="Lo que necesita tu atención antes del próximo turno." actions={<Button asChild className="rounded-xl"><Link to="/propuestas"><FilePlus2 className="size-4" /> Solicitudes</Link></Button>} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Órdenes vigentes" value={String(active.length)} detail={`${active.reduce((sum, order) => sum + order.participants, 0)} integrantes`} icon={<CalendarDays className="size-4" />} />
+        <StatCard label="Por resolver" value={String(attention.length)} detail="Faltantes, alertas y cierres" icon={<AlertTriangle className="size-4" />} tone="warning" />
+        <StatCard label="Esperan seña" value={String(waiting.length)} detail={currency.format(waiting.reduce((sum, item) => sum + item.depositAmount, 0))} icon={<HandCoins className="size-4" />} />
+        <StatCard label="Saldo por cobrar" value={currency.format(pending)} detail="De órdenes confirmadas" icon={<CircleDollarSign className="size-4" />} tone="success" />
       </div>
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.9fr)]">
         <section>
-          <div className="mb-3 flex items-center justify-between">
-            <div><h2 className="font-display text-2xl font-semibold uppercase">Próximas jornadas</h2><p className="text-xs text-muted-foreground">Ordenadas por fecha y turno</p></div>
-            <Button variant="ghost" size="sm" asChild className="text-primary"><Link to="/ordenes">Ver todas <ArrowRight className="size-4" /></Link></Button>
-          </div>
-          <div className="space-y-3">{upcoming.slice(0, 3).map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} />)}</div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-2xl font-semibold uppercase">Necesitan atención</h2><Button variant="ghost" size="sm" asChild className="text-primary"><Link to="/ordenes">Ver todas <ArrowRight className="size-4" /></Link></Button></div>
+          {attention.length ? <div className="space-y-3">{attention.map((order) => <OrderCard key={order.id} order={order} group={data.groups.find((group) => group.id === order.groupId)} data={data} />)}</div> : <Card className="border-success/30 bg-success-soft py-0"><CardContent className="p-5 text-sm text-success">Todas las órdenes vigentes tienen equipo, cuadrilla y mar en orden.</CardContent></Card>}
         </section>
-        <aside className="space-y-4">
-          {nextOrder ? (
-            <Card className="overflow-hidden border-sidebar bg-sidebar py-0 text-sidebar-foreground shadow-soft">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-primary">Condición de salida</p><Waves className="size-5 text-sidebar-primary" /></div>
-                <h3 className="mt-5 font-display text-3xl font-semibold uppercase">Próximo grupo</h3>
-                <p className="mt-1 truncate text-sm text-sidebar-foreground/70">{nextGroup?.name}</p>
-                <div className="my-5 rounded-xl bg-sidebar-accent p-4">
-                  <StatusBadge status={nextOrder.seaStatus} />
-                  <p className="mt-3 text-xs leading-relaxed text-sidebar-foreground/70">{nextOrder.seaNotes}</p>
-                </div>
-                <div className="flex items-center justify-between text-xs"><span>{formatDate(nextOrder.date)} · {nextOrder.startTime} hs</span><Link to="/ordenes/$id" params={{ id: nextOrder.id }} className="font-semibold text-sidebar-primary">Actualizar</Link></div>
-              </CardContent>
-            </Card>
-          ) : null}
-          <Card className="py-0 shadow-soft">
-            <CardContent className="p-5">
-              <div className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /><h3 className="text-sm font-semibold">Control de la próxima orden</h3></div>
-              {nextOrder ? (
-                <div className="mt-4 space-y-3">
-                  {(() => {
-                    const required = getCrewRequirements(nextOrder.participants, nextOrder.activity);
-                    const assigned = data.assignments.filter((item) => item.orderId === nextOrder.id);
-                    const paid = getBalance(nextOrder, data.movements) === 0;
-                    return [
-                      { label: `${assigned.filter((item) => item.role === "profe").length}/${required.instructors} profes asignados`, done: assigned.filter((item) => item.role === "profe").length >= required.instructors },
-                      { label: `${assigned.filter((item) => item.role === "guardavida").length}/${required.lifeguards} guardavidas asignados`, done: assigned.filter((item) => item.role === "guardavida").length >= required.lifeguards },
-                      { label: paid ? "Presupuesto cobrado" : "Saldo pendiente de cobro", done: paid },
-                    ].map((item) => <div key={item.label} className="flex items-center gap-2 text-xs"><span className={item.done ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-warning"} /><span className="text-muted-foreground">{item.label}</span></div>);
-                  })()}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
+        <aside>
+          <h2 className="mb-3 font-display text-2xl font-semibold uppercase">Aprobadas sin seña</h2>
+          <div className="space-y-3">
+            {waiting.map((proposal) => <Link key={proposal.id} to="/propuestas/$id" params={{ id: proposal.id }} className="block rounded-2xl border bg-card p-4 shadow-soft"><p className="text-sm font-semibold">{data.groups.find((group) => group.id === proposal.groupId)?.name}</p><p className="mt-1 text-xs text-muted-foreground">{proposal.activity} · {formatDate(proposal.requestedDate)} · {proposal.shift}</p><p className="mt-2 font-display text-xl font-semibold">Seña {currency.format(proposal.depositAmount)}</p></Link>)}
+            {!waiting.length ? <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">Ningún presupuesto aprobado espera seña.</p> : null}
+          </div>
         </aside>
       </div>
     </div>

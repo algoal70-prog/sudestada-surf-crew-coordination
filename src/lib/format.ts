@@ -1,4 +1,4 @@
-import type { OrderStatus, ProposalStatus, Role, SeaStatus } from "@/types";
+import type { ItemDisplayStatus, MovementType, Order, OrderDisplayStatus, ProposalStatus, Role, SeaStatus } from "@/types";
 
 export const currency = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -24,28 +24,70 @@ export const roleLabels: Record<Role, string> = {
 };
 
 export const proposalStatusLabels: Record<ProposalStatus, string> = {
-  consulta: "Consulta",
-  cotizada: "Cotizada",
-  aceptada: "Aceptada",
-  convertida: "Convertida",
+  solicitud: "Solicitud",
+  presupuestada: "Presupuestada",
+  cambios_pedidos: "Cambios pedidos",
+  aprobada_sin_sena: "Aprobada sin seña",
+  confirmada: "Confirmada",
+  reemplazada: "Versión anterior",
+  vencida: "Vencida",
 };
 
-export const orderStatusLabels: Record<OrderStatus, string> = {
-  borrador: "Borrador",
+export const orderStatusLabels: Record<OrderDisplayStatus, string> = {
   confirmada: "Confirmada",
-  lista: "Lista para salir",
+  confirmada_faltantes: "Confirmada con faltantes",
+  en_alerta: "En alerta",
+  reprogramada: "Reprogramada",
+  en_curso: "En curso",
   realizada: "Realizada",
-  rendida: "Rendida",
-  liquidada: "Liquidada",
-  suspendida: "Suspendida",
+  cerrada: "Cerrada",
+  cancelada: "Cancelada",
+};
+
+export const itemStatusLabels: Record<ItemDisplayStatus, string> = {
+  disponible: "Disponible",
+  reservado: "Reservado",
+  en_uso: "En uso",
+  en_reparacion: "En reparación",
+  baja: "Baja",
 };
 
 export const seaStatusLabels: Record<SeaStatus, string> = {
   pendiente: "Mar sin evaluar",
   apto: "Mar apto",
-  restringido: "Mar restringido",
-  suspendido: "Salida suspendida",
+  restringido: "Apto con restricciones",
+  no_apto: "Mar no apto",
 };
+
+export const movementTypeLabels: Record<MovementType, string> = {
+  cobro: "Cobro",
+  devolucion: "Devolución",
+  ajuste: "Ajuste",
+  costo_cuadrilla: "Costo de cuadrilla",
+  desgaste: "Desgaste de equipo",
+  liquidacion: "Liquidación",
+};
+
+export function formatDateTime(value: string | Date) {
+  return new Intl.DateTimeFormat("es-AR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date(value));
+}
+
+/** Nombre visible de una orden: el grupo o, en una clase individual, quien la toma. */
+export function orderTitle(order: Pick<Order, "kind" | "studentName" | "code">, group?: { name: string }) {
+  return order.kind === "individual" ? (order.studentName ?? "Clase individual") : (group?.name ?? order.code);
+}
+
+export function orderActivity(order: Pick<Order, "kind" | "activity">) {
+  if (order.kind !== "individual") return order.activity;
+  return `Clase individual · ${order.activity === "Surf en grupo" ? "Surf" : order.activity}`;
+}
 
 export function initials(name: string) {
   return name

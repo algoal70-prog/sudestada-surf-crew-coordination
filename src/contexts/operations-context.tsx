@@ -1,48 +1,23 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createDemoData } from "@/data/demo";
-import { allocateResources, calculateBudget } from "@/lib/business";
+import * as rules from "@/lib/business";
 import { fetchOperations, snakeify } from "@/lib/supabase-repository";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
 import type {
-  Activity,
   DamageReport,
-  GroupMember,
+  Group,
   Movement,
   OperationsData,
-  Order,
-  Proposal,
-  ProposalStatus,
+  PaymentMethod,
   Role,
-  SeaStatus,
+  SeaReport,
   Shift,
 } from "@/types";
 
-export interface NewProposalInput {
+export interface NewProposalInput extends Omit<rules.ProposalInput, "groupId"> {
   groupId?: string;
-  newGroup?: {
-    name: string;
-    kind: "Colegio" | "Empresa" | "Familias" | "Club";
-    contactName: string;
-    email: string;
-    phone: string;
-    ageRange: string;
-  };
-  activity: Activity;
-  requestedDate: string;
-  shift: Shift;
-  participants: number;
-  blocks: number;
-  notes: string;
+  newGroup?: Pick<Group, "name" | "kind" | "contactName" | "email" | "phone" | "ageRange">;
 }
 
 interface OperationsContextValue {
@@ -51,27 +26,75 @@ interface OperationsContextValue {
   error: string | null;
   refresh: () => Promise<void>;
   createProposal: (input: NewProposalInput) => Promise<string>;
-  updateProposalStatus: (id: string, status: ProposalStatus) => Promise<void>;
-  convertProposal: (id: string) => Promise<string>;
-  allocateOrder: (id: string) => Promise<string[]>;
-  updateSeaStatus: (id: string, seaStatus: SeaStatus, seaNotes: string) => Promise<void>;
-  updateOrderStatus: (id: string, status: Order["status"]) => Promise<void>;
-  addMovement: (input: Pick<Movement, "orderId" | "type" | "concept" | "amount" | "method" | "date" | "direction">) => Promise<void>;
-  settleAssignment: (id: string) => Promise<void>;
-  addMember: (input: Omit<GroupMember, "id">) => Promise<void>;
-  reportDamage: (input: Pick<DamageReport, "itemId" | "orderId" | "description" | "estimatedCost">) => Promise<void>;
-  updateDamageStatus: (id: string, status: DamageReport["status"]) => Promise<void>;
+  createProposalVersion: (proposalId: string, input: NewProposalInput) => Promise<string>;
+  sendBudget: (id: string) => Promise<void>;
+  requestChanges: (id: string, note: string) => Promise<void>;
+  approveProposal: (id: string) => Promise<void>;
+  registerDeposit: (proposalId: string, method: PaymentMethod) => Promise<string>;
+  createIndividualClass: (input: rules.IndividualClassInput) => Promise<string>;
+  refreshOrder: (id: string) => Promise<string[]>;
+  setSeaReport: (input: Pick<SeaReport, "date" | "shift" | "status" | "notes">) => Promise<void>;
+  rescheduleOrder: (id: string, date: string, shift: Shift) => Promise<void>;
+  refundAlertOrder: (id: string) => Promise<void>;
+  cancelOrder: (id: string) => Promise<void>;
+  addMember: (input: rules.MemberInput) => Promise<void>;
+  updateMemberSize: (memberId: string, wetsuitSize: string) => Promise<void>;
+  setAttendance: (memberId: string, present: boolean) => Promise<void>;
+  saveCrewHours: (assignmentId: string, hours: number) => Promise<void>;
+  confirmReturn: (orderId: string) => Promise<void>;
+  closeOrder: (id: string) => Promise<void>;
+  addMovement: (input: Pick<Movement, "orderId" | "type" | "concept" | "amount" | "method" | "direction"> & { date: string }) => Promise<void>;
+  reportDamage: (input: Pick<DamageReport, "itemId" | "orderId" | "description" | "repairCost">) => Promise<void>;
+  repairDamage: (id: string) => Promise<void>;
+  retireItem: (id: string) => Promise<void>;
+  proposeChange: (input: rules.ChangeInput) => Promise<void>;
+  reviewChange: (id: string, approve: boolean, note: string) => Promise<void>;
+  issueSettlement: (crewMemberId: string, period: string) => Promise<void>;
+  paySettlement: (id: string, method: PaymentMethod) => Promise<void>;
+  addSettlementAdjustment: (settlementId: string, amount: number, reason: string) => Promise<void>;
 }
 
+const STORAGE_KEY = "sudestada-demo-data-v4";
+
+/** Nombre visible y evento de dominio de cada comando. */
+export const COMMANDS: Record<string, { label: string; event: string }> = {
+  create_proposal: { label: "Registrar solicitud o nueva versión", event: "SolicitudRegistrada" },
+  send_budget: { label: "Enviar presupuesto", event: "PresupuestoEnviado" },
+  request_changes: { label: "Pedir cambios", event: "CambiosPedidos" },
+  approve_proposal: { label: "Aprobar presupuesto", event: "PresupuestoAprobado" },
+  register_deposit: { label: "Registrar seña y confirmar", event: "SeñaRegistrada" },
+  create_individual_class: { label: "Cargar clase individual", event: "ClaseIndividualConfirmada" },
+  refresh_order: { label: "Volver a reservar recursos", event: "RecursosReservados" },
+  set_sea_report: { label: "Marcar estado del mar", event: "MarMarcado" },
+  reschedule_order: { label: "Reprogramar o mover turno", event: "OrdenReprogramada" },
+  refund_alert_order: { label: "Devolver por falta de acuerdo", event: "OrdenReembolsada" },
+  cancel_order: { label: "Cancelar orden", event: "OrdenCancelada" },
+  add_order_member: { label: "Agregar integrante", event: "IntegranteAgregado" },
+  update_member_size: { label: "Cambiar talle", event: "TalleCambiado" },
+  set_attendance: { label: "Marcar presente", event: "PresenteMarcado" },
+  save_crew_hours: { label: "Cargar horas reales", event: "HorasCargadas" },
+  confirm_return: { label: "Controlar devolución", event: "DevoluciónControlada" },
+  close_order: { label: "Cerrar jornada", event: "JornadaCerrada" },
+  add_movement: { label: "Registrar movimiento", event: "MovimientoRegistrado" },
+  report_damage: { label: "Informar daño", event: "DañoInformado" },
+  repair_damage: { label: "Marcar reparado", event: "EquipoReparado" },
+  retire_item: { label: "Dar de baja equipo", event: "EquipoDadoDeBaja" },
+  issue_settlement: { label: "Emitir liquidación", event: "LiquidaciónEmitida" },
+  pay_settlement: { label: "Pagar liquidación", event: "LiquidaciónPagada" },
+  add_settlement_adjustment: { label: "Cargar ajuste de liquidación", event: "AjusteCargado" },
+  propose_change: { label: "Proponer cambio", event: "CambioPropuesto" },
+  review_change: { label: "Revisar cambio propuesto", event: "CambioRevisado" },
+};
 const OperationsContext = createContext<OperationsContextValue | null>(null);
-const cloneDemo = () => createDemoData();
 
 export function OperationsProvider({ children }: { children: ReactNode }) {
   const { profile, isDemo, loading: authLoading } = useAuth();
-  const [data, setData] = useState<OperationsData>(cloneDemo);
+  const [data, setData] = useState<OperationsData>(() => createDemoData());
   const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
   const hydrated = useRef(false);
+  const latest = useRef(data);
+  latest.current = data;
 
   const refresh = useCallback(async () => {
     if (isDemo) return;
@@ -88,12 +111,12 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isDemo) {
-      const saved = window.localStorage.getItem("sudestada-demo-data-v2");
+      const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
           setData(JSON.parse(saved) as OperationsData);
         } catch {
-          window.localStorage.removeItem("sudestada-demo-data-v2");
+          window.localStorage.removeItem(STORAGE_KEY);
         }
       }
       hydrated.current = true;
@@ -104,364 +127,195 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   }, [isDemo, authLoading, profile.id, refresh]);
 
   useEffect(() => {
-    if (isDemo && hydrated.current) {
-      window.localStorage.setItem("sudestada-demo-data-v2", JSON.stringify(data));
-    }
+    if (isDemo && hydrated.current) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }, [data, isDemo]);
 
-  function allow(roles: Role[]) {
-    if (!roles.includes(profile.role)) throw new Error("Tu rol no permite esta acción");
-  }
-
-  const createProposal = useCallback(
-    async (input: NewProposalInput) => {
-      allow(["coordinacion"]);
-      const id = crypto.randomUUID();
-      const groupId = input.groupId ?? crypto.randomUUID();
-      const budget = calculateBudget(input.participants, input.activity, input.blocks);
-      const proposal: Proposal = {
-        id,
-        code: `PRE-${String(Date.now()).slice(-5)}`,
-        groupId,
-        activity: input.activity,
-        requestedDate: input.requestedDate,
-        shift: input.shift,
-        participants: input.participants,
-        blocks: input.blocks,
-        ...budget,
-        status: "cotizada",
-        validUntil: input.requestedDate,
-        notes: input.notes,
-        createdAt: new Date().toISOString(),
+  const value = useMemo<OperationsContextValue>(() => {
+    /**
+     * Cada acción tiene dos caminos con la misma regla: en demo aplica la función de business.ts,
+     * con Supabase llama al procedimiento equivalente de database/schema.sql.
+     */
+    async function run<T>(
+      roles: Role[],
+      demo: (current: OperationsData, now: Date) => { data: OperationsData; result: T },
+      procedure: string,
+      params: Record<string, unknown>,
+    ): Promise<T> {
+      const actor = { id: profile.id, name: profile.fullName };
+      const command = {
+        id: crypto.randomUUID(),
+        type: procedure,
+        label: COMMANDS[procedure]?.label ?? procedure,
+        targetId: (Object.values(params).find((item) => typeof item === "string" && item.length === 36) as string | undefined) ?? null,
       };
+      const event = COMMANDS[procedure]?.event ?? procedure;
       if (isDemo) {
-        setData((current) => ({
-          ...current,
-          groups: input.newGroup
-            ? [
-                ...current.groups,
-                {
-                  id: groupId,
-                  ...input.newGroup,
-                  responsibleId: profile.id,
-                  notes: "Grupo cargado desde una nueva consulta.",
-                },
-              ]
-            : current.groups,
-          proposals: [proposal, ...current.proposals],
-        }));
-        return id;
-      }
-      if (input.newGroup && supabase) {
-        const { error: groupError } = await supabase.from("groups").insert(
-          snakeify({
-            id: groupId,
-            ...input.newGroup,
-            responsibleId: profile.id,
-            notes: "Grupo cargado desde una nueva consulta.",
-          }),
-        );
-        if (groupError) throw groupError;
+        const now = new Date();
+        try {
+          if (!roles.includes(profile.role)) throw new Error("Tu rol no permite esta acción");
+          const outcome = demo(latest.current, now);
+          latest.current = rules.recordCommand(outcome.data, command, actor, { event }, now);
+          setData(latest.current);
+          return outcome.result;
+        } catch (cause) {
+          // Un comando rechazado queda en la bitácora sin revisión ni evento, y no cambia nada más.
+          const reason = cause instanceof Error ? cause.message : "Rechazado";
+          latest.current = rules.recordCommand(latest.current, command, actor, { reason }, now);
+          setData(latest.current);
+          throw cause;
+        }
       }
       if (!supabase) throw new Error("Supabase no está configurado");
-      const { error: proposalError } = await supabase.from("proposals").insert(snakeify(proposal as unknown as Record<string, unknown>));
-      if (proposalError) throw proposalError;
+      const { data: result, error: rpcError } = await supabase.rpc(procedure, params);
+      await supabase.rpc("log_command", {
+        p_id: command.id, p_type: command.type, p_label: command.label, p_target_id: command.targetId,
+        p_event: rpcError ? null : event, p_reason: rpcError ? rpcError.message : null,
+      });
       await refresh();
-      return id;
-    },
-    [isDemo, profile, refresh],
-  );
+      if (rpcError) throw new Error(rpcError.message);
+      return result as T;
+    }
+    const actor = { id: profile.id, name: profile.fullName };
+    const plain = (next: OperationsData) => ({ data: next, result: undefined });
 
-  const updateProposalStatus = useCallback(
-    async (id: string, status: ProposalStatus) => {
-      allow(["coordinacion"]);
+    async function resolveGroup(input: NewProposalInput) {
+      if (!input.newGroup) {
+        if (!input.groupId) throw new Error("Elegí un grupo");
+        return input.groupId;
+      }
+      const group: Group = { id: crypto.randomUUID(), ...input.newGroup, responsibleId: profile.id, notes: "Grupo cargado desde una nueva consulta." };
       if (isDemo) {
-        setData((current) => ({
-          ...current,
-          proposals: current.proposals.map((item) => (item.id === id ? { ...item, status } : item)),
-        }));
+        latest.current = { ...latest.current, groups: [...latest.current.groups, group] };
+        setData(latest.current);
       } else {
-        const { error: updateError } = await supabase!.from("proposals").update({ status }).eq("id", id);
-        if (updateError) throw updateError;
-        await refresh();
+        const { error: groupError } = await supabase!.from("groups").insert(snakeify(group as unknown as Record<string, unknown>));
+        if (groupError) throw new Error(groupError.message);
       }
-    },
-    [isDemo, profile, refresh],
-  );
+      return group.id;
+    }
+    const proposalParams = (input: rules.ProposalInput, previousId: string | null) => ({
+      p_group_id: input.groupId,
+      p_activity: input.activity,
+      p_date: input.requestedDate,
+      p_shift: input.shift,
+      p_participants: input.participants,
+      p_blocks: input.blocks,
+      p_min_age: input.minAge,
+      p_max_age: input.maxAge,
+      p_extra_lifeguards: input.extraLifeguards ?? 0,
+      p_snack: Boolean(input.snack),
+      p_notes: input.notes,
+      p_previous_id: previousId,
+    });
 
-  const convertProposal = useCallback(
-    async (id: string) => {
-      allow(["coordinacion"]);
-      const proposal = data.proposals.find((item) => item.id === id);
-      if (!proposal) throw new Error("No se encontró la propuesta");
-      if (proposal.status === "convertida") {
-        const existing = data.orders.find((item) => item.proposalId === id);
-        if (existing) return existing.id;
-      }
-      if (!isDemo) {
-        const { data: orderId, error: convertError } = await supabase!.rpc("convert_proposal", {
-          p_proposal_id: id,
-        });
-        if (convertError) throw convertError;
-        await refresh();
-        return orderId as string;
-      }
-      const orderId = crypto.randomUUID();
-      const order: Order = {
-        id: orderId,
-        code: `JOR-${new Date().getFullYear()}-${String(data.orders.length + 45).padStart(3, "0")}`,
-        proposalId: proposal.id,
-        groupId: proposal.groupId,
-        activity: proposal.activity,
-        date: proposal.requestedDate,
-        shift: proposal.shift,
-        startTime: proposal.shift === "Mañana" ? "09:00" : "16:00",
-        endTime: proposal.shift === "Mañana" ? "11:30" : "18:30",
-        participants: proposal.participants,
-        blocks: proposal.blocks,
-        status: "borrador",
-        seaStatus: "pendiente",
-        seaNotes: "Coordinación todavía no evaluó el mar.",
-        meetingPoint: "Puesto Sudestada · Playa Grande",
-        total: proposal.total,
-        createdAt: new Date().toISOString(),
-      };
-      setData((current) => ({
-        ...current,
-        orders: [order, ...current.orders],
-        proposals: current.proposals.map((item) =>
-          item.id === id ? { ...item, status: "convertida" } : item,
-        ),
-      }));
-      return orderId;
-    },
-    [data, isDemo, profile, refresh],
-  );
-
-  const allocateOrder = useCallback(
-    async (id: string) => {
-      allow(["coordinacion"]);
-      const order = data.orders.find((item) => item.id === id);
-      if (!order) throw new Error("No se encontró la orden");
-      if (!isDemo) {
-        const { data: result, error: allocationError } = await supabase!.rpc("assign_order_resources", {
-          p_order_id: id,
-        });
-        if (allocationError) throw allocationError;
-        await refresh();
-        return ((result as { shortages?: string[] } | null)?.shortages ?? []) as string[];
-      }
-      const result = allocateResources(order, data);
-      setData((current) => ({
-        ...current,
-        reservations: [...current.reservations, ...result.reservations],
-        assignments: [...current.assignments, ...result.assignments],
-      }));
-      return result.shortages;
-    },
-    [data, isDemo, profile, refresh],
-  );
-
-  const updateSeaStatus = useCallback(
-    async (id: string, seaStatus: SeaStatus, seaNotes: string) => {
-      allow(["coordinacion"]);
-      if (isDemo) {
-        setData((current) => ({
-          ...current,
-          orders: current.orders.map((item) =>
-            item.id === id ? { ...item, seaStatus, seaNotes } : item,
-          ),
-        }));
-      } else {
-        const { error: updateError } = await supabase!
-          .from("work_orders")
-          .update(snakeify({ seaStatus, seaNotes }))
-          .eq("id", id);
-        if (updateError) throw updateError;
-        await refresh();
-      }
-    },
-    [isDemo, profile, refresh],
-  );
-
-  const updateOrderStatus = useCallback(
-    async (id: string, status: Order["status"]) => {
-      allow(["coordinacion"]);
-      if (isDemo) {
-        setData((current) => ({
-          ...current,
-          orders: current.orders.map((item) => (item.id === id ? { ...item, status } : item)),
-        }));
-      } else {
-        const { error: updateError } = await supabase!.from("work_orders").update({ status }).eq("id", id);
-        if (updateError) throw updateError;
-        await refresh();
-      }
-    },
-    [isDemo, profile, refresh],
-  );
-
-  const addMovement = useCallback(
-    async (input: Pick<Movement, "orderId" | "type" | "concept" | "amount" | "method" | "date" | "direction">) => {
-      allow(["coordinacion"]);
-      const movement: Movement = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-      };
-      if (isDemo) {
-        setData((current) => ({ ...current, movements: [movement, ...current.movements] }));
-      } else {
-        const { error: insertError } = await supabase!.from("movements").insert(snakeify(movement as unknown as Record<string, unknown>));
-        if (insertError) throw insertError;
-        await refresh();
-      }
-    },
-    [isDemo, profile, refresh],
-  );
-
-  const settleAssignment = useCallback(
-    async (id: string) => {
-      allow(["coordinacion"]);
-      if (!isDemo) {
-        const { error: settleError } = await supabase!.rpc("settle_crew_assignment", { p_assignment_id: id });
-        if (settleError) throw settleError;
-        await refresh();
-        return;
-      }
-      const assignment = data.assignments.find((item) => item.id === id);
-      if (!assignment || assignment.settled) return;
-      const member = data.crew.find((item) => item.id === assignment.crewMemberId);
-      const movement: Movement = {
-        id: crypto.randomUUID(),
-        orderId: assignment.orderId,
-        type: "liquidacion",
-        concept: `Liquidación ${member?.fullName ?? "cuadrilla"}`,
-        amount: assignment.amount,
-        direction: "salida",
-        method: "Interno",
-        recipientId: member?.profileId ?? null,
-        date: new Date().toISOString().slice(0, 10),
-        createdAt: new Date().toISOString(),
-      };
-      setData((current) => ({
-        ...current,
-        assignments: current.assignments.map((item) => (item.id === id ? { ...item, settled: true } : item)),
-        movements: [movement, ...current.movements],
-      }));
-    },
-    [data, isDemo, profile, refresh],
-  );
-
-  const addMember = useCallback(
-    async (input: Omit<GroupMember, "id">) => {
-      allow(["coordinacion", "responsable"]);
-      const member = { ...input, id: crypto.randomUUID() };
-      if (isDemo) {
-        setData((current) => ({ ...current, members: [...current.members, member] }));
-      } else {
-        const { error: insertError } = await supabase!.from("order_members").insert(snakeify(member as unknown as Record<string, unknown>));
-        if (insertError) throw insertError;
-        await refresh();
-      }
-    },
-    [isDemo, profile, refresh],
-  );
-
-  const reportDamage = useCallback(
-    async (input: Pick<DamageReport, "itemId" | "orderId" | "description" | "estimatedCost">) => {
-      allow(["coordinacion", "equipo"]);
-      if (!isDemo) {
-        const { error: damageError } = await supabase!.rpc("report_damage", {
-          p_item_id: input.itemId,
-          p_order_id: input.orderId,
-          p_description: input.description,
-          p_estimated_cost: input.estimatedCost,
-        });
-        if (damageError) throw damageError;
-        await refresh();
-        return;
-      }
-      const report: DamageReport = {
-        ...input,
-        id: crypto.randomUUID(),
-        status: "abierto",
-        reportedAt: new Date().toISOString(),
-      };
-      setData((current) => ({
-        ...current,
-        damages: [report, ...current.damages],
-        inventory: current.inventory.map((item) =>
-          item.id === input.itemId ? { ...item, status: "dañado" } : item,
-        ),
-      }));
-    },
-    [isDemo, profile, refresh],
-  );
-
-  const updateDamageStatus = useCallback(
-    async (id: string, status: DamageReport["status"]) => {
-      allow(["coordinacion", "equipo"]);
-      if (isDemo) {
-        setData((current) => {
-          const report = current.damages.find((item) => item.id === id);
-          return {
-            ...current,
-            damages: current.damages.map((item) => (item.id === id ? { ...item, status } : item)),
-            inventory: current.inventory.map((item) =>
-              item.id === report?.itemId && status === "resuelto" ? { ...item, status: "disponible" } : item,
-            ),
-          };
-        });
-      } else {
-        const { error: updateError } = await supabase!.from("damage_reports").update({ status }).eq("id", id);
-        if (updateError) throw updateError;
-        if (status === "resuelto") {
-          const report = data.damages.find((item) => item.id === id);
-          if (report) await supabase!.from("inventory_items").update({ status: "disponible" }).eq("id", report.itemId);
-        }
-        await refresh();
-      }
-    },
-    [data.damages, isDemo, profile, refresh],
-  );
-
-  const value = useMemo(
-    () => ({
+    return {
       data,
       loading,
       error,
       refresh,
-      createProposal,
-      updateProposalStatus,
-      convertProposal,
-      allocateOrder,
-      updateSeaStatus,
-      updateOrderStatus,
-      addMovement,
-      settleAssignment,
-      addMember,
-      reportDamage,
-      updateDamageStatus,
-    }),
-    [
-      data,
-      loading,
-      error,
-      refresh,
-      createProposal,
-      updateProposalStatus,
-      convertProposal,
-      allocateOrder,
-      updateSeaStatus,
-      updateOrderStatus,
-      addMovement,
-      settleAssignment,
-      addMember,
-      reportDamage,
-      updateDamageStatus,
-    ],
-  );
+      async createProposal(input) {
+        if (profile.role !== "coordinacion") throw new Error("Tu rol no permite esta acción");
+        const full = { ...input, groupId: await resolveGroup(input) };
+        return run(["coordinacion"], (current, now) => {
+          const created = rules.createProposal(current, full, now);
+          return { data: created.data, result: created.proposalId };
+        }, "create_proposal", proposalParams(full, null));
+      },
+      createProposalVersion(proposalId, input) {
+        const full = { ...input, groupId: input.groupId ?? "" };
+        return run(["coordinacion"], (current, now) => {
+          const created = rules.createProposalVersion(current, proposalId, full, now);
+          return { data: created.data, result: created.proposalId };
+        }, "create_proposal", proposalParams(full, proposalId));
+      },
+      sendBudget: (id) =>
+        run(["coordinacion"], (current, now) => plain(rules.sendBudget(current, id, now)), "send_budget", { p_proposal_id: id }),
+      requestChanges: (id, note) =>
+        run(["coordinacion", "responsable"], (current, now) => plain(rules.requestChanges(current, id, note, now)), "request_changes", { p_proposal_id: id, p_note: note }),
+      approveProposal: (id) =>
+        run(["coordinacion", "responsable"], (current, now) => plain(rules.approveProposal(current, id, now)), "approve_proposal", { p_proposal_id: id }),
+      registerDeposit: (proposalId, method) =>
+        run(["coordinacion"], (current, now) => {
+          const result = rules.registerDeposit(current, proposalId, { method }, now);
+          return { data: result.data, result: result.orderId };
+        }, "register_deposit", { p_proposal_id: proposalId, p_method: method }),
+      createIndividualClass: (input) =>
+        run(["coordinacion"], (current, now) => {
+          const result = rules.createIndividualClass(current, input, now);
+          return { data: result.data, result: result.orderId };
+        }, "create_individual_class", {
+          p_student_name: input.studentName, p_activity: input.activity, p_date: input.date, p_shift: input.shift,
+          p_age: input.age, p_weight_kg: input.weightKg, p_wetsuit_size: input.wetsuitSize,
+        }),
+      refreshOrder: (id) =>
+        run(["coordinacion"], (current, now) => {
+          const next = rules.refreshOrder(current, id, now);
+          const order = next.orders.find((item) => item.id === id);
+          return { data: next, result: order ? rules.getOrderShortages(order, next) : [] };
+        }, "refresh_order", { p_order_id: id }).then((result) => result ?? []),
+      setSeaReport: (input) =>
+        run(["coordinacion"], (current, now) => plain(rules.setSeaReport(current, input, now)), "set_sea_report", {
+          p_date: input.date, p_shift: input.shift, p_status: input.status, p_notes: input.notes,
+        }),
+      rescheduleOrder: (id, date, shift) =>
+        run(["coordinacion"], (current, now) => plain(rules.rescheduleOrder(current, id, date, shift, now)), "reschedule_order", { p_order_id: id, p_date: date, p_shift: shift }),
+      refundAlertOrder: (id) =>
+        run(["coordinacion"], (current, now) => plain(rules.refundAlertOrder(current, id, now)), "refund_alert_order", { p_order_id: id }),
+      cancelOrder: (id) =>
+        run(["coordinacion"], (current, now) => plain(rules.cancelOrder(current, id, now)), "cancel_order", { p_order_id: id }),
+      addMember: (input) =>
+        run(["coordinacion", "responsable"], (current, now) => plain(rules.addMember(current, input, now)), "add_order_member", {
+          p_order_id: input.orderId ?? null, p_proposal_id: input.proposalId ?? null, p_full_name: input.fullName, p_age: input.age, p_weight_kg: input.weightKg,
+          p_wetsuit_size: input.wetsuitSize, p_experience: input.experience, p_medical_notes: input.medicalNotes,
+        }),
+      updateMemberSize: (memberId, wetsuitSize) =>
+        run(["coordinacion"], (current, now) => plain(rules.updateMemberSize(current, memberId, wetsuitSize, now)), "update_member_size", { p_member_id: memberId, p_wetsuit_size: wetsuitSize }),
+      setAttendance: (memberId, present) =>
+        run(["coordinacion", "profe"], (current) => plain(rules.setAttendance(current, memberId, present)), "set_attendance", { p_member_id: memberId, p_present: present }),
+      saveCrewHours: (assignmentId, hours) =>
+        run(["coordinacion", "profe"], (current) => {
+          const assignment = current.assignments.find((item) => item.id === assignmentId);
+          const own = current.crew.find((item) => item.id === assignment?.crewMemberId)?.profileId === profile.id;
+          if (profile.role === "profe" && !own) throw new Error("Cada profe carga sus propias horas");
+          return plain(rules.saveCrewHours(current, assignmentId, hours));
+        }, "save_crew_hours", { p_assignment_id: assignmentId, p_hours: hours }),
+      confirmReturn: (orderId) =>
+        run(["coordinacion", "equipo"], (current) => plain(rules.confirmReturn(current, orderId)), "confirm_return", { p_order_id: orderId }),
+      closeOrder: (id) =>
+        run(["coordinacion"], (current, now) => plain(rules.closeOrder(current, id, now)), "close_order", { p_order_id: id }),
+      addMovement: (input) =>
+        run(["coordinacion"], (current, now) => plain(rules.addManualMovement(current, input, now)), "add_movement", {
+          p_order_id: input.orderId, p_type: input.type, p_concept: input.concept, p_amount: input.amount,
+          p_method: input.method, p_direction: input.direction, p_date: input.date,
+        }),
+      reportDamage: (input) =>
+        run(["coordinacion", "equipo"], (current, now) => plain(rules.reportDamage(current, input, now)), "report_damage", {
+          p_item_id: input.itemId, p_order_id: input.orderId, p_description: input.description, p_repair_cost: input.repairCost,
+        }),
+      repairDamage: (id) =>
+        run(["coordinacion", "equipo"], (current, now) => plain(rules.repairDamage(current, id, now)), "repair_damage", { p_damage_id: id }),
+      retireItem: (id) =>
+        run(["coordinacion", "equipo"], (current, now) => plain(rules.retireItem(current, id, now)), "retire_item", { p_item_id: id }),
+      proposeChange: (input) =>
+        run(["coordinacion", "responsable", "equipo"], (current, now) => plain(rules.proposeChange(current, input, actor, now)), "propose_change", {
+          p_order_id: input.orderId, p_kind: input.kind, p_reason: input.reason,
+          p_member_id: input.kind === "cambiar_talle" ? input.memberId : null,
+          p_wetsuit_size: input.kind === "cambiar_talle" ? input.wetsuitSize : null,
+          p_date: input.kind === "mover_turno" ? input.date : null,
+          p_shift: input.kind === "mover_turno" ? input.shift : null,
+        }),
+      reviewChange: (id, approve, note) =>
+        run(["coordinacion"], (current, now) => plain(rules.reviewChange(current, id, approve, note, actor, now)), "review_change", { p_change_id: id, p_approve: approve, p_note: note }),
+      issueSettlement: (crewMemberId, period) =>
+        run(["coordinacion"], (current, now) => plain(rules.issueSettlement(current, crewMemberId, period, now)), "issue_settlement", { p_crew_member_id: crewMemberId, p_period: period }),
+      paySettlement: (id, method) =>
+        run(["coordinacion"], (current, now) => plain(rules.paySettlement(current, id, method, now)), "pay_settlement", { p_settlement_id: id, p_method: method }),
+      addSettlementAdjustment: (settlementId, amount, reason) =>
+        run(["coordinacion"], (current, now) => plain(rules.addSettlementAdjustment(current, settlementId, amount, reason, now)), "add_settlement_adjustment", {
+          p_settlement_id: settlementId, p_amount: amount, p_reason: reason,
+        }),
+    };
+  }, [data, loading, error, refresh, isDemo, profile]);
 
   return <OperationsContext.Provider value={value}>{children}</OperationsContext.Provider>;
 }

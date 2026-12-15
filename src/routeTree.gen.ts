@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedBitacoraRouteImport } from './routes/_authenticated/bitacora'
 import { Route as AuthenticatedCuadrillasRouteImport } from './routes/_authenticated/cuadrillas'
 import { Route as AuthenticatedEquipoRouteImport } from './routes/_authenticated/equipo'
 import { Route as AuthenticatedFacturacionRouteImport } from './routes/_authenticated/facturacion'
@@ -33,6 +34,11 @@ const AuthRoute = AuthRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBitacoraRoute = AuthenticatedBitacoraRouteImport.update({
+  id: '/bitacora',
+  path: '/bitacora',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCuadrillasRoute = AuthenticatedCuadrillasRouteImport.update({
@@ -81,6 +87,7 @@ const AuthenticatedPropuestasIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
+  '/bitacora': typeof AuthenticatedBitacoraRoute
   '/cuadrillas': typeof AuthenticatedCuadrillasRoute
   '/equipo': typeof AuthenticatedEquipoRoute
   '/facturacion': typeof AuthenticatedFacturacionRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
+  '/bitacora': typeof AuthenticatedBitacoraRoute
   '/cuadrillas': typeof AuthenticatedCuadrillasRoute
   '/equipo': typeof AuthenticatedEquipoRoute
   '/facturacion': typeof AuthenticatedFacturacionRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/bitacora': typeof AuthenticatedBitacoraRoute
   '/_authenticated/cuadrillas': typeof AuthenticatedCuadrillasRoute
   '/_authenticated/equipo': typeof AuthenticatedEquipoRoute
   '/_authenticated/facturacion': typeof AuthenticatedFacturacionRoute
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/bitacora'
     | '/cuadrillas'
     | '/equipo'
     | '/facturacion'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
+    | '/bitacora'
     | '/cuadrillas'
     | '/equipo'
     | '/facturacion'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/bitacora'
     | '/_authenticated/cuadrillas'
     | '/_authenticated/equipo'
     | '/_authenticated/facturacion'
@@ -182,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bitacora': {
+      id: '/_authenticated/bitacora'
+      path: '/bitacora'
+      fullPath: '/bitacora'
+      preLoaderRoute: typeof AuthenticatedBitacoraRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cuadrillas': {
@@ -244,6 +263,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBitacoraRoute: typeof AuthenticatedBitacoraRoute
   AuthenticatedCuadrillasRoute: typeof AuthenticatedCuadrillasRoute
   AuthenticatedEquipoRoute: typeof AuthenticatedEquipoRoute
   AuthenticatedFacturacionRoute: typeof AuthenticatedFacturacionRoute
@@ -256,6 +276,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBitacoraRoute: AuthenticatedBitacoraRoute,
   AuthenticatedCuadrillasRoute: AuthenticatedCuadrillasRoute,
   AuthenticatedEquipoRoute: AuthenticatedEquipoRoute,
   AuthenticatedFacturacionRoute: AuthenticatedFacturacionRoute,

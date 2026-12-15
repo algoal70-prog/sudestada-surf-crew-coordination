@@ -2,6 +2,7 @@ import { useState, type ComponentType } from "react";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import {
   BarChart3,
+  History,
   Bell,
   CalendarDays,
   ChevronDown,
@@ -33,33 +34,36 @@ import { useAuth } from "@/contexts/auth-context";
 import { useOperations } from "@/contexts/operations-context";
 import { initials, roleLabels } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { demoProfiles } from "@/data/demo";
 import type { Role } from "@/types";
 
 interface NavItem {
   label: string;
-  to: "/" | "/propuestas" | "/ordenes" | "/equipo" | "/cuadrillas" | "/facturacion" | "/informes";
+  to: "/" | "/propuestas" | "/ordenes" | "/equipo" | "/cuadrillas" | "/facturacion" | "/informes" | "/bitacora";
   icon: ComponentType<{ className?: string }>;
   roles: Role[];
 }
 
 const navItems: NavItem[] = [
   { label: "Inicio", to: "/", icon: LayoutDashboard, roles: ["coordinacion", "responsable", "profe", "equipo"] },
-  { label: "Propuestas", to: "/propuestas", icon: FileText, roles: ["coordinacion", "responsable"] },
+  { label: "Solicitudes", to: "/propuestas", icon: FileText, roles: ["coordinacion", "responsable"] },
   { label: "Órdenes", to: "/ordenes", icon: ClipboardList, roles: ["coordinacion", "responsable", "profe", "equipo"] },
   { label: "Equipo", to: "/equipo", icon: Waves, roles: ["coordinacion", "equipo"] },
   { label: "Cuadrillas", to: "/cuadrillas", icon: Users, roles: ["coordinacion", "profe"] },
   { label: "Facturación", to: "/facturacion", icon: CircleDollarSign, roles: ["coordinacion", "profe"] },
   { label: "Informes", to: "/informes", icon: BarChart3, roles: ["coordinacion"] },
+  { label: "Bitácora", to: "/bitacora", icon: History, roles: ["coordinacion", "responsable", "equipo"] },
 ];
 
 const sectionNames: Record<string, string> = {
   "/": "Panel general",
-  "/propuestas": "Propuestas y presupuestos",
+  "/propuestas": "Solicitudes y presupuestos",
   "/ordenes": "Órdenes de jornada",
   "/equipo": "Equipo e inventario",
   "/cuadrillas": "Cuadrillas",
   "/facturacion": "Facturación y cobranzas",
   "/informes": "Informes",
+  "/bitacora": "Bitácora y cambios",
   "/auth": "Acceso",
 };
 
@@ -68,7 +72,7 @@ function isActive(pathname: string, to: string) {
 }
 
 export function AppShell() {
-  const { profile, isDemo, loading: authLoading, switchDemoRole, signOut } = useAuth();
+  const { profile, isDemo, loading: authLoading, switchDemoProfile, signOut } = useAuth();
   const { loading, error } = useOperations();
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -161,10 +165,10 @@ export function AppShell() {
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Ver la app como</DropdownMenuLabel>
-                    {(["coordinacion", "responsable", "profe", "equipo"] as Role[]).map((role) => (
-                      <DropdownMenuItem key={role} onClick={() => switchDemoRole(role)}>
-                        <span className={cn("size-2 rounded-full", profile.role === role ? "bg-success" : "bg-muted")} />
-                        {roleLabels[role]}
+                    {demoProfiles.map((item) => (
+                      <DropdownMenuItem key={item.id} onClick={() => switchDemoProfile(item.id)}>
+                        <span className={cn("size-2 rounded-full", profile.id === item.id ? "bg-success" : "bg-muted")} />
+                        <span className="min-w-0"><span className="block truncate">{item.fullName}</span><span className="block text-[10px] text-muted-foreground">{roleLabels[item.role]}</span></span>
                       </DropdownMenuItem>
                     ))}
                   </>

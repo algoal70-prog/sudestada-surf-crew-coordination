@@ -11,6 +11,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   switchDemoRole: (role: Role) => void;
+  switchDemoProfile: (id: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -51,8 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      const savedRole = window.localStorage.getItem("sudestada-demo-role") as Role | null;
-      const savedProfile = demoProfiles.find((item) => item.role === savedRole);
+      const savedId = window.localStorage.getItem("sudestada-demo-profile");
+      const savedProfile = demoProfiles.find((item) => item.id === savedId);
       if (savedProfile) setProfile(savedProfile);
       return;
     }
@@ -82,17 +83,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await navigate({ to: "/auth", replace: true });
   }, [navigate]);
 
-  const switchDemoRole = useCallback((role: Role) => {
+  const switchDemoProfile = useCallback((id: string) => {
     if (isSupabaseConfigured) return;
-    const next = demoProfiles.find((item) => item.role === role);
+    const next = demoProfiles.find((item) => item.id === id);
     if (!next) return;
     setProfile(next);
-    window.localStorage.setItem("sudestada-demo-role", role);
+    window.localStorage.setItem("sudestada-demo-profile", id);
   }, []);
+  const switchDemoRole = useCallback(
+    (role: Role) => {
+      const next = demoProfiles.find((item) => item.role === role);
+      if (next) switchDemoProfile(next.id);
+    },
+    [switchDemoProfile],
+  );
 
   const value = useMemo(
-    () => ({ profile, loading, isDemo: !isSupabaseConfigured, signIn, signOut, switchDemoRole }),
-    [profile, loading, signIn, signOut, switchDemoRole],
+    () => ({ profile, loading, isDemo: !isSupabaseConfigured, signIn, signOut, switchDemoRole, switchDemoProfile }),
+    [profile, loading, signIn, signOut, switchDemoRole, switchDemoProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
