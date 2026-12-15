@@ -504,6 +504,9 @@ function crewShortages(order: Order, assignments: CrewAssignment[], crew: CrewMe
 /** Faltantes de una orden según lo que tiene reservado hoy. */
 export function getOrderShortages(order: Order, data: ResourceData) {
   const own = data.reservations.filter((item) => item.orderId === order.id);
+  if (order.shortages?.length && own.length === 0 && !data.assignments.some((item) => item.orderId === order.id)) {
+    return [...order.shortages];
+  }
   const used = new Set<string>();
   const missing = new Map<string, { count: number; need: Need }>();
   for (const need of getNeeds(order, data.members)) {
@@ -635,14 +638,18 @@ export function refreshOrder(data: OperationsData, orderId: string, now: Date): 
   const next: Order = {
     ...order,
     status: blocked ? "en_alerta" : result.shortages.length ? "confirmada_faltantes" : order.originalDate ? "reprogramada" : "confirmada",
+    shortages: result.shortages,
     alertSince: blocked ? (order.alertSince ?? now.toISOString()) : null,
   };
   const released = releaseResources(data, orderId);
+  // La orden puede quedar Confirmada con faltantes, pero nunca reserva una parte del equipo
+  // o de la cuadrilla: cuando se resuelve el faltante se asigna todo en un único reintento.
+  const complete = result.shortages.length === 0;
   return replaceOrder(
     {
       ...released,
-      reservations: [...released.reservations, ...result.reservations],
-      assignments: [...released.assignments, ...result.assignments],
+      reservations: complete ? [...released.reservations, ...result.reservations] : released.reservations,
+      assignments: complete ? [...released.assignments, ...result.assignments] : released.assignments,
     },
     next,
   );
@@ -1287,10 +1294,49 @@ export function addManualMovement(
 }
 
 // ───────────────────────── Bitácora de comandos ─────────────────────────
+export function commandPayload(payload: Record<string, unknown>) {
+  return JSON.stringify(Object.fromEntries(Object.entries(payload).sort(([a], [b]) => a.localeCompare(b))));
+}
+
+export interface CommandInput extends Pick<Command, "id" | "type" | "label" | "targetId"> {
+  payload: Record<string, unknown>;
+}
+
+/**
+ * Idempotencia del comando: el mismo id y los mismos datos devuelven el resultado guardado
+ * sin ejecutar otra vez; cambiar los datos rechaza antes de tocar el estado de dominio.
+ */
+export function executeCommand<T>(
+  data: OperationsData,
+  input: CommandInput,
+  actor: Actor,
+  now: Date,
+  operation: (current: OperationsData) => { data: OperationsData; result: T },
+): { data: OperationsData; result: T } {
+  const payload = commandPayload(input.payload);
+  const previous = data.commands.find((item) => item.id === input.id);
+  if (previous) {
+    if (previous.type !== input.type || previous.payload !== payload) {
+      throw new Error("El id de comando ya se usó con otros datos; no se escribió ningún cambio");
+    }
+    if (previous.status === "rechazado") throw new Error(previous.reason ?? "El comando ya fue rechazado");
+    return { data, result: (previous.result ? JSON.parse(previous.result) : undefined) as T };
+  }
+  const outcome = operation(data);
+  const recorded = recordCommand(
+    outcome.data,
+    { ...input, payload, result: JSON.stringify(outcome.result ?? null) },
+    actor,
+    { event: `${input.type}:aplicado` },
+    now,
+  );
+  return { data: recorded, result: outcome.result };
+}
+
 /** Un mismo id no se registra dos veces; las revisiones de los aplicados son consecutivas. */
 export function recordCommand(
   data: OperationsData,
-  input: Pick<Command, "id" | "type" | "label" | "targetId">,
+  input: Pick<Command, "id" | "type" | "label" | "targetId"> & Partial<Pick<Command, "payload" | "result">>,
   actor: Actor,
   outcome: { event: string } | { reason: string },
   now: Date,
@@ -1332,6 +1378,7 @@ export function proposeChange(data: OperationsData, input: ChangeInput, actor: A
     shift: input.kind === "mover_turno" ? input.shift : null,
     reason: input.reason.trim(),
     status: "pendiente",
+    revision: 1,
     createdBy: actor.id,
     createdByName: actor.name,
     reviewedBy: null,
@@ -1351,9 +1398,13 @@ export function reviewChange(
   note: string,
   reviewer: Actor,
   now: Date,
+  expectedRevision?: number,
 ): OperationsData {
   const change = data.changeProposals.find((item) => item.id === changeId);
   if (!change || change.status !== "pendiente") throw new Error("El cambio ya fue revisado");
+  if (expectedRevision !== undefined && expectedRevision !== (change.revision ?? 1)) {
+    throw new Error("La revisión está desactualizada; recargá el cambio antes de revisarlo");
+  }
   if (change.createdBy === reviewer.id) throw new Error("Quien propone un cambio no puede revisarlo");
   if (!approve && !note.trim()) throw new Error("Contá por qué se rechaza");
   let next = data;
@@ -1367,7 +1418,7 @@ export function reviewChange(
     ...next,
     changeProposals: next.changeProposals.map((item) =>
       item.id === changeId
-        ? { ...item, status: approve ? "aprobada" : "rechazada", reviewedBy: reviewer.id, reviewedByName: reviewer.name, reviewNote: note.trim(), reviewedAt: now.toISOString() }
+        ? { ...item, status: approve ? "aprobada" : "rechazada", revision: (item.revision ?? 1) + 1, reviewedBy: reviewer.id, reviewedByName: reviewer.name, reviewNote: note.trim(), reviewedAt: now.toISOString() }
         : item,
     ),
   };

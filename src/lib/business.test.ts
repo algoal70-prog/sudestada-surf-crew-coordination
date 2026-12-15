@@ -12,6 +12,7 @@ import {
   createIndividualClass,
   createProposal,
   createProposalVersion,
+  executeCommand,
   proposeChange,
   recordCommand,
   reviewChange,
@@ -264,9 +265,43 @@ describe("Seña y confirmación", () => {
     expect(data.reservations.filter((item) => item.orderId === order.id)).toHaveLength(20);
     expect(data.assignments.filter((item) => item.orderId === order.id).map((item) => item.role).sort()).toEqual(["guardavida", "profe", "profe"]);
   });
-  it("si falta equipo o profes la orden queda «Confirmada con faltantes»", () => {
-    const { order } = confirmed({ participants: 24, blocks: 1 });
+  it("si falta equipo o profes la orden queda «Confirmada con faltantes» y sin reservas parciales", () => {
+    const { data, order } = confirmed({ participants: 24, blocks: 1 });
     expect(order.status).toBe("confirmada_faltantes");
+    expect(data.reservations.filter((item) => item.orderId === order.id)).toHaveLength(0);
+    expect(data.assignments.filter((item) => item.orderId === order.id)).toHaveLength(0);
+  });
+  it("no confirma si faltan profes o el guardavidas aunque haya equipo suficiente", () => {
+    const { data, order } = confirmed({ participants: 8, blocks: 1 }, world({ crew: [crewMember("p1", ["surf"])] }));
+    expect(order.status).toBe("confirmada_faltantes");
+    expect(order.shortages).toEqual(expect.arrayContaining(["Falta 1 profe", "Falta 1 guardavidas"]));
+    expect(data.reservations.filter((item) => item.orderId === order.id)).toHaveLength(0);
+    expect(data.assignments.filter((item) => item.orderId === order.id)).toHaveLength(0);
+  });
+  it("confirmar dos veces el mismo presupuesto no duplica la orden, la seña ni los recursos", () => {
+    const { data, order, proposalId } = confirmed({ participants: 8, blocks: 1 });
+    expect(() => registerDeposit(data, proposalId, { method: "Transferencia" }, NOW)).toThrow("aprobado");
+    expect(data.orders.filter((item) => item.proposalId === proposalId)).toHaveLength(1);
+    expect(data.movements.filter((item) => item.orderId === order.id && item.type === "cobro")).toHaveLength(1);
+    expect(data.reservations.filter((item) => item.orderId === order.id)).toHaveLength(16);
+    expect(data.assignments.filter((item) => item.orderId === order.id)).toHaveLength(3);
+  });
+  it("un traje faltante no reserva parcialmente y el reintento confirma una sola asignación", () => {
+    const scarce = world({ inventory: world().inventory.filter((item) => !(item.category === "Traje" && item.id === "TM-8")) });
+    const created = createProposal(scarce, { ...request, participants: 8, blocks: 1 }, NOW);
+    let listed = created.data;
+    for (let index = 0; index < 8; index += 1) listed = addMember(listed, { proposalId: created.proposalId, fullName: `Integrante ${index + 1}`, age: 13, weightKg: 60, wetsuitSize: "M", experience: "Primera vez", medicalNotes: "" }, NOW);
+    const approved = approveProposal(sendBudget(listed, created.proposalId, NOW), created.proposalId, NOW);
+    const first = registerDeposit(approved, created.proposalId, { method: "Transferencia" }, NOW);
+    expect(first.data.reservations.filter((item) => item.orderId === first.orderId)).toHaveLength(0);
+    expect(first.data.assignments.filter((item) => item.orderId === first.orderId)).toHaveLength(0);
+    const resolved = updateMemberSize(first.data, first.data.members[0]!.id, "S", NOW);
+    const retried = updateMemberSize(resolved, resolved.members[0]!.id, "S", NOW);
+    expect(orderOf(retried, first.orderId).status).toBe("confirmada");
+    expect(retried.reservations.filter((item) => item.orderId === first.orderId)).toHaveLength(16);
+    expect(retried.assignments.filter((item) => item.orderId === first.orderId)).toHaveLength(3);
+    expect(new Set(retried.reservations.map((item) => item.id)).size).toBe(retried.reservations.length);
+    expect(new Set(retried.assignments.map((item) => item.id)).size).toBe(retried.assignments.length);
   });
 });
 
@@ -453,10 +488,14 @@ describe("Caso de aceptación: colegio de 26 un sábado a la mañana", () => {
   });
   it("coordinación resuelve los trajes cambiando a talle L", () => {
     const { data, order } = scenario();
-    const reserved = new Set(data.reservations.filter((item) => item.orderId === order.id && data.inventory.find((unit) => unit.id === item.itemId)?.category === "Traje").map((item) => item.memberId));
+    expect(data.reservations.filter((item) => item.orderId === order.id)).toHaveLength(0);
+    expect(data.assignments.filter((item) => item.orderId === order.id)).toHaveLength(0);
     let next = data;
-    for (const item of data.members.filter((candidate) => candidate.orderId === order.id && !reserved.has(candidate.id))) next = updateMemberSize(next, item.id, "L", NOW);
-    expect(getOrderShortages(orderOf(next, order.id), next).filter((item) => item.includes("traje"))).toEqual([]);
+    const toResolve = data.members.filter((candidate) => candidate.orderId === order.id && candidate.wetsuitSize === "M").slice(-3);
+    for (const item of toResolve) next = updateMemberSize(next, item.id, "L", NOW);
+    expect(getOrderShortages(orderOf(next, order.id), next)).toEqual([]);
+    expect(next.reservations.filter((item) => item.orderId === order.id)).toHaveLength(52);
+    expect(next.assignments.filter((item) => item.orderId === order.id)).toHaveLength(7);
   });
   it("o mueve el turno a uno con cupo, y ahí libera lo que tenía", () => {
     const { data, order } = scenario();
@@ -490,6 +529,32 @@ describe("Bitácora de comandos y cambios propuestos", () => {
   it("un comando con el mismo id no se registra dos veces", () => {
     const once = recordCommand(world(), { id: "c1", type: "x", label: "x", targetId: null }, coordination, { event: "E" }, NOW);
     expect(recordCommand(once, { id: "c1", type: "x", label: "x", targetId: null }, coordination, { event: "E" }, NOW).commands).toHaveLength(1);
+  });
+  it("el mismo id y datos devuelve el mismo resultado sin otro efecto; otros datos se rechazan sin escrituras", () => {
+    let calls = 0;
+    const input = { id: "cmd-idempotente", type: "register_deposit", label: "Seña", targetId: null, event: "SeñaRegistrada", payload: { p_proposal_id: "p1", p_method: "Efectivo" } };
+    const operation = (current: OperationsData) => {
+      calls += 1;
+      return { data: { ...current, groups: [...current.groups, { ...current.groups[0]!, id: `g-${calls}` }] }, result: "orden-123" };
+    };
+    const first = executeCommand(world(), input, coordination, NOW, operation);
+    const replay = executeCommand(first.data, input, coordination, NOW, operation);
+    expect(replay.result).toBe("orden-123");
+    expect(replay.data).toBe(first.data);
+    expect(calls).toBe(1);
+    expect(replay.data.commands).toHaveLength(1);
+    expect(() => executeCommand(first.data, { ...input, payload: { ...input.payload, p_method: "Transferencia" } }, coordination, NOW, operation)).toThrow("otros datos");
+    expect(calls).toBe(1);
+    expect(first.data.groups).toHaveLength(2);
+  });
+  it("una revisión desactualizada conserva íntegro el estado y explica la condición", () => {
+    const { data, order } = confirmed({ participants: 8, blocks: 1 });
+    const proposed = proposeChange(data, { kind: "mover_turno", orderId: order.id, date: "2026-12-22", shift: "Tarde", reason: "Cambio de horario" }, responsible, NOW);
+    const changeId = proposed.changeProposals[0]!.id;
+    expect(() => reviewChange(proposed, changeId, true, "", coordination, NOW, 0)).toThrow("revisión está desactualizada");
+    expect(proposed.orders).toEqual(data.orders);
+    expect(proposed.reservations).toEqual(data.reservations);
+    expect(proposed.changeProposals[0]).toMatchObject({ status: "pendiente", revision: 1 });
   });
   it("quien propone un cambio no lo revisa, y aprobarlo lo aplica", () => {
     const { data, order } = confirmed({ participants: 8, blocks: 1 });

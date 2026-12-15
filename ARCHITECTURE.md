@@ -17,7 +17,7 @@ Solicitud → Presupuestada ⇄ Cambios pedidos (nueva versión)
           Liquidación quincenal: borrador → emitida → pagada (+ ajuste en la siguiente)
 ```
 
-La orden es el eje y nace con la seña. Las clases individuales son órdenes de un integrante sin solicitud previa. Ningún movimiento se borra: una corrección es otro movimiento.
+La orden es el eje y nace con la seña. Si falta equipo o cuadrilla queda Confirmada con faltantes, conserva el detalle del faltante y no deja ninguna reserva parcial; al resolver y reintentar asigna todo junto. Las clases individuales son órdenes de un integrante sin solicitud previa. Ningún movimiento se borra: una corrección es otro movimiento.
 
 ## Módulos
 
@@ -26,15 +26,18 @@ La orden es el eje y nace con la seña. Las clases individuales son órdenes de 
 3. **Equipo**: inventario por unidad; el cupo se mira por fecha y turno (cada turno arranca con todo disponible).
 4. **Cuadrillas**: profes con especialidades combinadas; quien es guardavidas puede cubrir cualquiera de los dos roles.
 5. **Facturación interna y cobranzas**: libro de solo inserción, saldos y liquidaciones quincenales.
-6. **Informes**: solo lectura; resultado por disciplina sobre jornadas cerradas.
+6. **Informes**: solo lectura; una fila por jornada cerrada, margen de cobrado menos costos internos y el mismo conjunto de filas en pantalla y CSV.
 7. **Bitácora**: un comando por acción (revisión consecutiva y evento si se aplicó; motivo si se rechazó) y cambios propuestos que revisa una persona distinta de quien los pidió.
+8. **Sitio público y portal**: `/` presenta la escuela y `/inicio` concentra la experiencia privada de cada rol.
 
 ## Dónde viven las reglas
 
 - `src/lib/business.ts`: funciones puras `(datos, entrada, ahora) → datos`. Las usan el modo demo y las pruebas (`business.test.ts`, una por regla, más el caso de aceptación).
 - `database/schema.sql`: los mismos pasos como procedimientos. Las tablas con reglas no se escriben desde el navegador: solo por procedimiento, y RLS decide qué filas lee cada rol. Las claves únicas `(unidad, fecha, turno)` y `(profe, fecha, turno)` hacen imposible reservar dos veces en un turno.
-- `src/contexts/operations-context.tsx`: cada acción llama a la función pura (demo) o al procedimiento del mismo nombre (Supabase) y deja su comando en la bitácora.
-- `database/acceptance-test.sql`: recorre el caso de aceptación y los accesos por rol contra un Postgres local (con `local-auth-stub.sql` en lugar de Supabase Auth).
+- `src/contexts/operations-context.tsx`: cada acción usa `executeCommand` en demo o `execute_command` en Supabase. La operación, su resultado y el comando se confirman juntos; repetir id y datos devuelve el resultado guardado, y cambiar los datos rechaza sin escrituras.
+- `src/lib/reports.ts`: fuente única de las filas de margen y del CSV, con filtro por quincena y sin porcentajes cuando no hay datos aplicables.
+- `database/acceptance-test.sql`: recorre el caso de aceptación, cierre, liquidación y accesos por rol contra un Postgres local (con `local-auth-stub.sql` en lugar de Supabase Auth).
+- `database/atomicity-test.sql`: comprueba idempotencia, reservas incompletas, vencimientos, mar, revisiones y rollback intermedio. `concurrency-session.sql` se ejecuta en dos sesiones simultáneas y `concurrency-verify.sql` verifica que el último recurso se consumió una sola vez.
 
 Los valores de ejemplo (precios, tarifas, proporciones, mínimos, medidas por peso) están en `ACTIVITY_RULES` y las constantes del inicio de `business.ts`, y en la tabla `activity_rules` y los comentarios de los procedimientos.
 

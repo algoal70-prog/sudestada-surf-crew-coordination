@@ -23,7 +23,7 @@ function RejectDialog({ change }: { change: ChangeProposal }) {
   const { reviewChange } = useVisibleData();
   const [note, setNote] = useState("");
   return (
-    <FormDialog trigger={<Button size="sm" variant="outline" className="rounded-lg"><X className="size-3" /> Rechazar</Button>} title="Rechazar el cambio" description="El registro queda como está y el motivo se guarda con la propuesta." submitLabel="Rechazar cambio" success="Cambio rechazado" onSubmit={() => reviewChange(change.id, false, note)}>
+    <FormDialog trigger={<Button size="sm" variant="outline" className="rounded-lg"><X className="size-3" /> Rechazar</Button>} title="Rechazar el cambio" description="El registro queda como está y el motivo se guarda con la propuesta." submitLabel="Rechazar cambio" success="Cambio rechazado" onSubmit={() => reviewChange(change.id, false, note, change.revision ?? 1)}>
       <Field label="Motivo del rechazo"><Textarea required value={note} onChange={(event) => setNote(event.target.value)} /></Field>
     </FormDialog>
   );
@@ -58,7 +58,7 @@ function LogPage() {
             <p className="mt-1 text-xs text-muted-foreground">{change.reason}</p>
             <p className="mt-3 text-[11px] text-muted-foreground">Propuso {change.createdByName} · {formatDateTime(change.createdAt)}{order ? <> · <Link to="/ordenes/$id" params={{ id: order.id }} className="font-semibold text-primary">{order.code}</Link></> : null}</p>
             {change.reviewedByName ? <p className="mt-1 text-[11px] text-muted-foreground">Revisó {change.reviewedByName}{change.reviewNote ? `: ${change.reviewNote}` : ""}</p> : null}
-            {coordination && change.status === "pendiente" ? (change.createdBy === profile.id ? <p className="mt-3 text-[11px] text-muted-foreground">Lo propusiste vos: lo tiene que revisar otra persona.</p> : <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" onClick={() => void act(() => reviewChange(change.id, true, ""), "Cambio aprobado y aplicado")}><Check className="size-3" /> Aprobar y aplicar</Button><RejectDialog change={change} /></div>) : null}
+            {coordination && change.status === "pendiente" ? (change.createdBy === profile.id ? <p className="mt-3 text-[11px] text-muted-foreground">Lo propusiste vos: lo tiene que revisar otra persona.</p> : <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" onClick={() => void act(() => reviewChange(change.id, true, "", change.revision ?? 1), "Cambio aprobado y aplicado")}><Check className="size-3" /> Aprobar y aplicar</Button><RejectDialog change={change} /></div>) : null}
           </CardContent></Card>
         ); })}</div> : <EmptyState title="Sin cambios propuestos" description="Desde una orden se puede proponer otro talle u otro turno; coordinación lo revisa acá." />}
       </section>

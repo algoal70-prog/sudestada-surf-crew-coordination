@@ -10,7 +10,7 @@ import { getBalance, getDraftSettlements, getOrderStatus, getProposalStatus, isA
 import { currency, formatDate } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
-export const Route = createFileRoute("/_authenticated/")({
+export const Route = createFileRoute("/_authenticated/inicio")({
   component: DashboardPage,
   head: () => pageHead("Panel general", "Órdenes vigentes, faltantes, alertas del mar, señas pendientes y cierres de Sudestada en una sola vista."),
 });

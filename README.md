@@ -62,6 +62,8 @@ Toda orden lleva al menos un guardavidas, más uno por cada 20 participantes. Ag
 bun test
 ```
 
-Las pruebas cubren proporciones, guardavidas, habilitación de aguas abiertas, presupuesto, saldos y conflicto de recursos en el mismo turno.
+Las pruebas cubren proporciones, guardavidas, habilitación de aguas abiertas, presupuesto, saldos, conflicto de recursos, idempotencia, revisiones y conciliación de informes y CSV.
+
+Para una verificación de base real, `database/acceptance-test.sql` recorre el flujo completo y RLS; `database/atomicity-test.sql` prueba rollback e idempotencia, y `concurrency-session.sql` permite lanzar dos sesiones que compiten por el último recurso antes de `concurrency-verify.sql`. Todos usan Postgres con `local-auth-stub.sql`, sin sustituir la validación pendiente contra el proyecto Supabase del dueño.
 
 La arquitectura y el recorrido operativo están documentados en `ARCHITECTURE.md`.

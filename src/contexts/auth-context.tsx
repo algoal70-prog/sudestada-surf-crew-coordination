@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       await loadProfile();
-      await navigate({ to: "/" });
+      await navigate({ to: "/inicio" });
     },
     [loadProfile, navigate],
   );

@@ -50,7 +50,9 @@ select 'cuadrilla 14: '||count(*) filter (where role='profe')||' profes, '||coun
 -- el precio se congela
 do $$ begin perform public.create_proposal(null,'Surf en grupo',current_setting('t.day')::date,'Mañana',30,1,12,15,0,false,'',(select proposal_id from public.work_orders order by created_at desc limit 1)); raise exception 'debía fallar'; exception when others then if sqlerrm not like '%congelado%' then raise; end if; end $$;
 -- cambiar a talle L resuelve los trajes
-select public.update_member_size(m.id,'L') from public.order_members m where m.order_id=:'o26' and not exists (select 1 from public.equipment_reservations er join public.inventory_items i on i.id=er.item_id where er.member_id=m.id and i.category='Traje') \g /dev/null
+select public.update_member_size(m.id,'L') from (
+  select id from public.order_members where order_id=:'o26' and wetsuit_size='M' order by created_at desc, id desc limit 3
+) m \g /dev/null
 select 'tras cambiar talle: '||array_to_string(public.refresh_order(:'o26'), ' | ');
 -- mar no apto
 select public.set_sea_report(current_setting('t.day')::date,'Mañana','no_apto','viento');
@@ -123,6 +125,13 @@ select public.issue_settlement((select crew_member_id from public.settlements wh
 select 'siguiente: '||status||' total '||total||' ajuste '||adjustment_total from public.settlements where id=:'s2';
 select set_config('app.uid','00000000-0000-0000-0000-000000000004', false);
 select 'profe A ve '||(select count(*) from public.settlements)||' liquidaciones y '||(select count(*) from public.movements)||' movimiento';
+select set_config('app.uid','00000000-0000-0000-0000-000000000005', false);
+do $$ begin
+  if (select count(*) from public.settlements) <> 0 then raise exception 'Un profe vio la liquidación de otro'; end if;
+  if exists (select 1 from public.settlements s join public.crew_members c on c.id=s.crew_member_id where c.profile_id='00000000-0000-0000-0000-000000000004') then
+    raise exception 'Cambiar el id permitió leer otra liquidación';
+  end if;
+end $$;
 reset role;
 do $$ begin update public.movements set amount = 1; raise exception 'debía fallar'; exception when others then if sqlerrm not like '%inmutables%' then raise; end if; end $$;
 do $$ begin update public.settlements set total = 1; raise exception 'debía fallar'; exception when others then if sqlerrm not like '%no se edita%' then raise; end if; end $$;

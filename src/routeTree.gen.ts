@@ -9,19 +9,25 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedBitacoraRouteImport } from './routes/_authenticated/bitacora'
 import { Route as AuthenticatedCuadrillasRouteImport } from './routes/_authenticated/cuadrillas'
 import { Route as AuthenticatedEquipoRouteImport } from './routes/_authenticated/equipo'
 import { Route as AuthenticatedFacturacionRouteImport } from './routes/_authenticated/facturacion'
 import { Route as AuthenticatedInformesRouteImport } from './routes/_authenticated/informes'
+import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
 import { Route as AuthenticatedOrdenesRouteImport } from './routes/_authenticated/ordenes'
 import { Route as AuthenticatedPropuestasRouteImport } from './routes/_authenticated/propuestas'
 import { Route as AuthenticatedOrdenesIdRouteImport } from './routes/_authenticated/ordenes_.$id'
 import { Route as AuthenticatedPropuestasIdRouteImport } from './routes/_authenticated/propuestas_.$id'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -30,11 +36,6 @@ const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBitacoraRoute = AuthenticatedBitacoraRouteImport.update({
   id: '/bitacora',
@@ -62,6 +63,11 @@ const AuthenticatedInformesRoute = AuthenticatedInformesRouteImport.update({
   path: '/informes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInicioRoute = AuthenticatedInicioRouteImport.update({
+  id: '/inicio',
+  path: '/inicio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOrdenesRoute = AuthenticatedOrdenesRouteImport.update({
   id: '/ordenes',
   path: '/ordenes',
@@ -85,33 +91,36 @@ const AuthenticatedPropuestasIdRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedIndexRoute
+  '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bitacora': typeof AuthenticatedBitacoraRoute
   '/cuadrillas': typeof AuthenticatedCuadrillasRoute
   '/equipo': typeof AuthenticatedEquipoRoute
   '/facturacion': typeof AuthenticatedFacturacionRoute
   '/informes': typeof AuthenticatedInformesRoute
+  '/inicio': typeof AuthenticatedInicioRoute
   '/ordenes': typeof AuthenticatedOrdenesRoute
   '/propuestas': typeof AuthenticatedPropuestasRoute
   '/ordenes/$id': typeof AuthenticatedOrdenesIdRoute
   '/propuestas/$id': typeof AuthenticatedPropuestasIdRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bitacora': typeof AuthenticatedBitacoraRoute
   '/cuadrillas': typeof AuthenticatedCuadrillasRoute
   '/equipo': typeof AuthenticatedEquipoRoute
   '/facturacion': typeof AuthenticatedFacturacionRoute
   '/informes': typeof AuthenticatedInformesRoute
+  '/inicio': typeof AuthenticatedInicioRoute
   '/ordenes': typeof AuthenticatedOrdenesRoute
   '/propuestas': typeof AuthenticatedPropuestasRoute
-  '/': typeof AuthenticatedIndexRoute
   '/ordenes/$id': typeof AuthenticatedOrdenesIdRoute
   '/propuestas/$id': typeof AuthenticatedPropuestasIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/bitacora': typeof AuthenticatedBitacoraRoute
@@ -119,9 +128,9 @@ export interface FileRoutesById {
   '/_authenticated/equipo': typeof AuthenticatedEquipoRoute
   '/_authenticated/facturacion': typeof AuthenticatedFacturacionRoute
   '/_authenticated/informes': typeof AuthenticatedInformesRoute
+  '/_authenticated/inicio': typeof AuthenticatedInicioRoute
   '/_authenticated/ordenes': typeof AuthenticatedOrdenesRoute
   '/_authenticated/propuestas': typeof AuthenticatedPropuestasRoute
-  '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/ordenes_/$id': typeof AuthenticatedOrdenesIdRoute
   '/_authenticated/propuestas_/$id': typeof AuthenticatedPropuestasIdRoute
 }
@@ -135,25 +144,28 @@ export interface FileRouteTypes {
     | '/equipo'
     | '/facturacion'
     | '/informes'
+    | '/inicio'
     | '/ordenes'
     | '/propuestas'
     | '/ordenes/$id'
     | '/propuestas/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/auth'
     | '/bitacora'
     | '/cuadrillas'
     | '/equipo'
     | '/facturacion'
     | '/informes'
+    | '/inicio'
     | '/ordenes'
     | '/propuestas'
-    | '/'
     | '/ordenes/$id'
     | '/propuestas/$id'
   id:
     | '__root__'
+    | '/'
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/bitacora'
@@ -161,20 +173,28 @@ export interface FileRouteTypes {
     | '/_authenticated/equipo'
     | '/_authenticated/facturacion'
     | '/_authenticated/informes'
+    | '/_authenticated/inicio'
     | '/_authenticated/ordenes'
     | '/_authenticated/propuestas'
-    | '/_authenticated/'
     | '/_authenticated/ordenes_/$id'
     | '/_authenticated/propuestas_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -188,13 +208,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/': {
-      id: '/_authenticated/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/bitacora': {
       id: '/_authenticated/bitacora'
@@ -229,6 +242,13 @@ declare module '@tanstack/react-router' {
       path: '/informes'
       fullPath: '/informes'
       preLoaderRoute: typeof AuthenticatedInformesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/inicio': {
+      id: '/_authenticated/inicio'
+      path: '/inicio'
+      fullPath: '/inicio'
+      preLoaderRoute: typeof AuthenticatedInicioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ordenes': {
@@ -268,9 +288,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEquipoRoute: typeof AuthenticatedEquipoRoute
   AuthenticatedFacturacionRoute: typeof AuthenticatedFacturacionRoute
   AuthenticatedInformesRoute: typeof AuthenticatedInformesRoute
+  AuthenticatedInicioRoute: typeof AuthenticatedInicioRoute
   AuthenticatedOrdenesRoute: typeof AuthenticatedOrdenesRoute
   AuthenticatedPropuestasRoute: typeof AuthenticatedPropuestasRoute
-  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedOrdenesIdRoute: typeof AuthenticatedOrdenesIdRoute
   AuthenticatedPropuestasIdRoute: typeof AuthenticatedPropuestasIdRoute
 }
@@ -281,9 +301,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEquipoRoute: AuthenticatedEquipoRoute,
   AuthenticatedFacturacionRoute: AuthenticatedFacturacionRoute,
   AuthenticatedInformesRoute: AuthenticatedInformesRoute,
+  AuthenticatedInicioRoute: AuthenticatedInicioRoute,
   AuthenticatedOrdenesRoute: AuthenticatedOrdenesRoute,
   AuthenticatedPropuestasRoute: AuthenticatedPropuestasRoute,
-  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedOrdenesIdRoute: AuthenticatedOrdenesIdRoute,
   AuthenticatedPropuestasIdRoute: AuthenticatedPropuestasIdRoute,
 }
@@ -292,6 +312,7 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
 }

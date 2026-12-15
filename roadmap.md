@@ -14,3 +14,7 @@
 - [x] Incorporar el catálogo y la configuración inicial que subió el dueño.
 - [x] Alcance reforzado: bitácora de comandos con revisiones consecutivas, cambios propuestos con creador y revisor distintos, y su semilla (6 comandos, 2 propuestas, 1 cierre, 1 ajuste sin aplicar).
 - [x] Probar el esquema y el caso de aceptación contra un Postgres local.
+- [x] Criterios de aceptación nuevos: auditar y completar atomicidad, idempotencia, proporciones, edades, mar, vencimientos, cierre, RLS e historial.
+- [x] Probar concurrencia, rollback, comandos repetidos o modificados y revisiones desactualizadas.
+- [x] Conciliar informes y CSV, incluidos indicadores sin datos aplicables.
+- [x] Verificar a 360 px el sitio público, el portal del responsable y la jornada del profe, además del caso de dominio con reintento.

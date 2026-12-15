@@ -103,6 +103,7 @@ create table public.work_orders (
   total numeric(14,2) not null,
   deposit_amount numeric(14,2) not null default 0,
   status text not null default 'confirmada' check (status in ('confirmada', 'confirmada_faltantes', 'en_alerta', 'reprogramada', 'cerrada', 'cancelada')),
+  shortages jsonb not null default '[]',
   reschedule_count integer not null default 0,
   original_date date,
   alert_since timestamptz,
@@ -247,6 +248,8 @@ create table public.commands (
   revision integer unique,
   event text,
   reason text,
+  payload jsonb,
+  result jsonb,
   created_at timestamptz not null default now(),
   check ((status = 'aplicado') = (revision is not null and event is not null))
 );
@@ -262,6 +265,7 @@ create table public.change_proposals (
   shift text,
   reason text not null,
   status text not null default 'pendiente' check (status in ('pendiente', 'aprobada', 'rechazada')),
+  revision integer not null default 1,
   created_by uuid not null,
   created_by_name text not null,
   reviewed_by uuid,
@@ -650,11 +654,19 @@ begin
     v_short := array_append(v_short, case when v_lifeguards - v_have = 1 then 'Falta 1 guardavidas' else 'Faltan ' || (v_lifeguards - v_have) || ' guardavidas' end);
   end if;
 
+  -- Si falta cualquier cosa no queda una reserva parcial: el faltante se guarda en la orden
+  -- y el reintento posterior asigna equipo y cuadrilla completos una sola vez.
+  if cardinality(v_short) > 0 then
+    delete from public.equipment_reservations where order_id = o.id;
+    delete from public.crew_assignments where order_id = o.id and settlement_id is null;
+  end if;
+
   -- Mar: no apto frena todo; apto con restricciones solo habilita Peque Surf y orilla.
   select status into v_sea from public.sea_reports where date = o.date and shift = o.shift;
   v_blocked := coalesce(v_sea = 'no_apto' or (v_sea = 'restringido' and o.activity <> 'Peque Surf'), false);
   update public.work_orders set
     status = case when v_blocked then 'en_alerta' when cardinality(v_short) > 0 then 'confirmada_faltantes' when original_date is not null then 'reprogramada' else 'confirmada' end,
+    shortages = to_jsonb(v_short),
     alert_since = case when v_blocked then coalesce(alert_since, now()) else null end
   where id = o.id;
   return v_short;
@@ -674,8 +686,14 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 
 create or replace function public._next_code(p_prefix text, p_date date)
-returns text language sql stable security definer set search_path = public as $$
-  select p_prefix || '-' || to_char(p_date, 'YYYY') || '-' || lpad(((select count(*) from public.work_orders) + 41)::text, 3, '0')
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare v_code text;
+begin
+  -- Dos sesiones no pueden calcular el mismo correlativo antes de insertar.
+  perform pg_advisory_xact_lock(815503);
+  select p_prefix || '-' || to_char(p_date, 'YYYY') || '-' || lpad(((select count(*) from public.work_orders) + 41)::text, 3, '0') into v_code;
+  return v_code;
+end;
 $$;
 
 -- ───────────────────────── Procedimientos: solicitudes y presupuestos ─────────────────────────
@@ -1219,17 +1237,17 @@ $$;
 
 -- ───────────────────────── Bitácora y cambios propuestos ─────────────────────────
 -- Un mismo id no se registra dos veces. Aplicado: revisión consecutiva y evento. Rechazado: ninguno de los dos.
-create or replace function public.log_command(p_id uuid, p_type text, p_label text, p_target_id uuid, p_event text, p_reason text)
+create or replace function public.log_command(p_id uuid, p_type text, p_label text, p_target_id uuid, p_event text, p_reason text, p_payload jsonb default null, p_result jsonb default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if (select auth.uid()) is null then raise exception 'Sesión requerida'; end if;
   perform pg_advisory_xact_lock(815502);
-  insert into public.commands (id, type, label, target_id, actor_id, actor_name, status, revision, event, reason)
+  insert into public.commands (id, type, label, target_id, actor_id, actor_name, status, revision, event, reason, payload, result)
   select p_id, p_type, p_label, p_target_id, (select auth.uid()),
     coalesce((select full_name from public.profiles where id = (select auth.uid())), 'Usuario'),
     case when p_event is not null then 'aplicado' else 'rechazado' end,
     case when p_event is not null then (select coalesce(max(revision), 0) + 1 from public.commands) end,
-    p_event, case when p_event is null then coalesce(p_reason, 'Rechazado') end
+    p_event, case when p_event is null then coalesce(p_reason, 'Rechazado') end, p_payload, p_result
   on conflict (id) do nothing;
 end;
 $$;
@@ -1255,21 +1273,140 @@ end;
 $$;
 
 -- Quien propone no revisa. Aprobar aplica el cambio con las mismas reglas que una acción directa.
-create or replace function public.review_change(p_change_id uuid, p_approve boolean, p_note text)
+create or replace function public.review_change(p_change_id uuid, p_approve boolean, p_note text, p_expected_revision integer default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare ch public.change_proposals%rowtype;
 begin
   perform public._require('coordinacion');
   select * into ch from public.change_proposals where id = p_change_id for update;
   if not found or ch.status <> 'pendiente' then raise exception 'El cambio ya fue revisado'; end if;
+  if p_expected_revision is not null and p_expected_revision <> ch.revision then
+    raise exception 'La revisión está desactualizada; recargá el cambio antes de revisarlo';
+  end if;
   if ch.created_by = (select auth.uid()) then raise exception 'Quien propone un cambio no puede revisarlo'; end if;
   if not p_approve and coalesce(trim(p_note), '') = '' then raise exception 'Contá por qué se rechaza'; end if;
   if p_approve and ch.kind = 'cambiar_talle' then perform public._set_member_size(ch.member_id, ch.wetsuit_size); end if;
   if p_approve and ch.kind = 'mover_turno' then perform public._move_order(ch.order_id, ch.date, ch.shift); end if;
-  update public.change_proposals set status = case when p_approve then 'aprobada' else 'rechazada' end,
+  update public.change_proposals set status = case when p_approve then 'aprobada' else 'rechazada' end, revision = ch.revision + 1,
     reviewed_by = (select auth.uid()), reviewed_by_name = coalesce((select full_name from public.profiles where id = (select auth.uid())), 'Usuario'),
     review_note = coalesce(trim(p_note), ''), reviewed_at = now()
   where id = ch.id;
+end;
+$$;
+
+-- Puerta única para comandos: valida id + datos, ejecuta el procedimiento y guarda su resultado
+-- en la misma transacción. Una repetición exacta no vuelve a ejecutar; otro payload no escribe nada.
+create or replace function public.execute_command(
+  p_id uuid, p_type text, p_params jsonb, p_label text, p_target_id uuid
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_existing public.commands%rowtype;
+  v_result jsonb := 'null'::jsonb;
+begin
+  if (select auth.uid()) is null then raise exception 'Sesión requerida'; end if;
+  if p_id is null or p_type is null or p_params is null or jsonb_typeof(p_params) <> 'object' then
+    raise exception 'El comando necesita id, tipo y un objeto de datos';
+  end if;
+  perform pg_advisory_xact_lock(hashtext(p_id::text));
+  select * into v_existing from public.commands where id = p_id for update;
+  if found then
+    if v_existing.type <> p_type or v_existing.payload is distinct from p_params then
+      raise exception 'El id de comando ya se usó con otros datos; no se escribió ningún cambio';
+    end if;
+    if v_existing.status = 'rechazado' then raise exception '%', coalesce(v_existing.reason, 'El comando ya fue rechazado'); end if;
+    return coalesce(v_existing.result, 'null'::jsonb);
+  end if;
+
+  if p_type = 'create_proposal' then
+    select to_jsonb(public.create_proposal(
+      (p_params->>'p_group_id')::uuid, p_params->>'p_activity', (p_params->>'p_date')::date, p_params->>'p_shift',
+      (p_params->>'p_participants')::integer, (p_params->>'p_blocks')::integer, (p_params->>'p_min_age')::integer,
+      (p_params->>'p_max_age')::integer, (p_params->>'p_extra_lifeguards')::integer, (p_params->>'p_snack')::boolean,
+      p_params->>'p_notes', (p_params->>'p_previous_id')::uuid
+    )) into v_result;
+  elsif p_type = 'send_budget' then
+    perform public.send_budget((p_params->>'p_proposal_id')::uuid);
+  elsif p_type = 'request_changes' then
+    perform public.request_changes((p_params->>'p_proposal_id')::uuid, p_params->>'p_note');
+  elsif p_type = 'approve_proposal' then
+    perform public.approve_proposal((p_params->>'p_proposal_id')::uuid);
+  elsif p_type = 'register_deposit' then
+    select to_jsonb(public.register_deposit((p_params->>'p_proposal_id')::uuid, p_params->>'p_method')) into v_result;
+  elsif p_type = 'create_individual_class' then
+    select to_jsonb(public.create_individual_class(
+      p_params->>'p_student_name', p_params->>'p_activity', (p_params->>'p_date')::date, p_params->>'p_shift',
+      (p_params->>'p_age')::integer, (p_params->>'p_weight_kg')::numeric, p_params->>'p_wetsuit_size'
+    )) into v_result;
+  elsif p_type = 'refresh_order' then
+    select to_jsonb(public.refresh_order((p_params->>'p_order_id')::uuid)) into v_result;
+  elsif p_type = 'set_sea_report' then
+    perform public.set_sea_report((p_params->>'p_date')::date, p_params->>'p_shift', p_params->>'p_status', p_params->>'p_notes');
+  elsif p_type = 'reschedule_order' then
+    perform public.reschedule_order((p_params->>'p_order_id')::uuid, (p_params->>'p_date')::date, p_params->>'p_shift');
+  elsif p_type = 'refund_alert_order' then
+    perform public.refund_alert_order((p_params->>'p_order_id')::uuid);
+  elsif p_type = 'cancel_order' then
+    select to_jsonb(public.cancel_order((p_params->>'p_order_id')::uuid)) into v_result;
+  elsif p_type = 'add_order_member' then
+    select to_jsonb(public.add_order_member(
+      (p_params->>'p_order_id')::uuid, (p_params->>'p_proposal_id')::uuid, p_params->>'p_full_name',
+      (p_params->>'p_age')::integer, (p_params->>'p_weight_kg')::numeric, p_params->>'p_wetsuit_size',
+      p_params->>'p_experience', p_params->>'p_medical_notes'
+    )) into v_result;
+  elsif p_type = 'update_member_size' then
+    perform public.update_member_size((p_params->>'p_member_id')::uuid, p_params->>'p_wetsuit_size');
+  elsif p_type = 'set_attendance' then
+    perform public.set_attendance((p_params->>'p_member_id')::uuid, (p_params->>'p_present')::boolean);
+  elsif p_type = 'save_crew_hours' then
+    perform public.save_crew_hours((p_params->>'p_assignment_id')::uuid, (p_params->>'p_hours')::numeric);
+  elsif p_type = 'confirm_return' then
+    perform public.confirm_return((p_params->>'p_order_id')::uuid);
+  elsif p_type = 'close_order' then
+    perform public.close_order((p_params->>'p_order_id')::uuid);
+  elsif p_type = 'add_movement' then
+    select to_jsonb(public.add_movement(
+      (p_params->>'p_order_id')::uuid, p_params->>'p_type', p_params->>'p_concept', (p_params->>'p_amount')::numeric,
+      p_params->>'p_method', p_params->>'p_direction', (p_params->>'p_date')::date
+    )) into v_result;
+  elsif p_type = 'report_damage' then
+    select to_jsonb(public.report_damage(
+      (p_params->>'p_item_id')::uuid, (p_params->>'p_order_id')::uuid, p_params->>'p_description', (p_params->>'p_repair_cost')::numeric
+    )) into v_result;
+  elsif p_type = 'repair_damage' then
+    perform public.repair_damage((p_params->>'p_damage_id')::uuid);
+  elsif p_type = 'retire_item' then
+    perform public.retire_item((p_params->>'p_item_id')::uuid);
+  elsif p_type = 'issue_settlement' then
+    select to_jsonb(public.issue_settlement((p_params->>'p_crew_member_id')::uuid, p_params->>'p_period')) into v_result;
+  elsif p_type = 'pay_settlement' then
+    perform public.pay_settlement((p_params->>'p_settlement_id')::uuid, p_params->>'p_method');
+  elsif p_type = 'add_settlement_adjustment' then
+    select to_jsonb(public.add_settlement_adjustment(
+      (p_params->>'p_settlement_id')::uuid, (p_params->>'p_amount')::numeric, p_params->>'p_reason'
+    )) into v_result;
+  elsif p_type = 'propose_change' then
+    select to_jsonb(public.propose_change(
+      (p_params->>'p_order_id')::uuid, p_params->>'p_kind', p_params->>'p_reason', (p_params->>'p_member_id')::uuid,
+      p_params->>'p_wetsuit_size', (p_params->>'p_date')::date, p_params->>'p_shift'
+    )) into v_result;
+  elsif p_type = 'review_change' then
+    perform public.review_change(
+      (p_params->>'p_change_id')::uuid, (p_params->>'p_approve')::boolean, p_params->>'p_note',
+      (p_params->>'p_expected_revision')::integer
+    );
+  else
+    raise exception 'Tipo de comando no permitido: %', p_type;
+  end if;
+
+  perform pg_advisory_xact_lock(815502);
+  insert into public.commands (
+    id, type, label, target_id, actor_id, actor_name, status, revision, event, reason, payload, result
+  ) values (
+    p_id, p_type, p_label, p_target_id, (select auth.uid()),
+    coalesce((select full_name from public.profiles where id = (select auth.uid())), 'Usuario'),
+    'aplicado', (select coalesce(max(revision), 0) + 1 from public.commands), p_type || ':aplicado', null, p_params, v_result
+  );
+  return v_result;
 end;
 $$;
 
@@ -1291,8 +1428,9 @@ grant execute on function
   public.close_order(uuid), public.add_movement(uuid, text, text, numeric, text, text, date),
   public.report_damage(uuid, uuid, text, numeric), public.repair_damage(uuid), public.retire_item(uuid),
   public.issue_settlement(uuid, text), public.pay_settlement(uuid, text), public.add_settlement_adjustment(uuid, numeric, text),
-  public.log_command(uuid, text, text, uuid, text, text),
-  public.propose_change(uuid, text, text, uuid, text, date, text), public.review_change(uuid, boolean, text)
+  public.log_command(uuid, text, text, uuid, text, text, jsonb, jsonb),
+  public.propose_change(uuid, text, text, uuid, text, date, text), public.review_change(uuid, boolean, text, integer),
+  public.execute_command(uuid, text, jsonb, text, uuid)
 to authenticated;
 grant execute on all functions in schema public to service_role;
 

@@ -25,7 +25,7 @@ function NotFoundComponent() {
         <h2 className="mt-2 font-display text-3xl font-semibold uppercase">Esta página quedó mar adentro</h2>
         <p className="mt-2 text-sm text-muted-foreground">El enlace no existe o la jornada fue movida.</p>
         <Link to="/" className="mt-6 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
-          Volver al panel
+          Volver al inicio
         </Link>
       </div>
     </div>

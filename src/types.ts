@@ -115,6 +115,8 @@ export interface Order {
   total: number;
   depositAmount: number;
   status: OrderStatus;
+  /** Faltantes del último intento; se conservan aunque no quede ninguna reserva parcial. */
+  shortages?: string[];
   rescheduleCount: number;
   originalDate: string | null;
   alertSince: string | null;
@@ -277,6 +279,9 @@ export interface Command {
   revision: number | null;
   event: string | null;
   reason: string | null;
+  /** Datos y resultado serializados para repetir un comando sin volver a ejecutarlo. */
+  payload?: string;
+  result?: string | null;
   createdAt: string;
 }
 
@@ -293,6 +298,8 @@ export interface ChangeProposal {
   shift: Shift | null;
   reason: string;
   status: "pendiente" | "aprobada" | "rechazada";
+  /** Revisión optimista: cambia al revisar y evita aplicar una decisión vieja. */
+  revision?: number;
   createdBy: string;
   createdByName: string;
   reviewedBy: string | null;

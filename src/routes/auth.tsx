@@ -38,7 +38,7 @@ function AuthPage() {
 
   function enterDemo(role: Role) {
     switchDemoRole(role);
-    void navigate({ to: "/" });
+    void navigate({ to: "/inicio" });
   }
 
   return (

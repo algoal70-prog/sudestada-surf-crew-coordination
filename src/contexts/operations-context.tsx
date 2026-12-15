@@ -48,7 +48,7 @@ interface OperationsContextValue {
   repairDamage: (id: string) => Promise<void>;
   retireItem: (id: string) => Promise<void>;
   proposeChange: (input: rules.ChangeInput) => Promise<void>;
-  reviewChange: (id: string, approve: boolean, note: string) => Promise<void>;
+  reviewChange: (id: string, approve: boolean, note: string, expectedRevision?: number) => Promise<void>;
   issueSettlement: (crewMemberId: string, period: string) => Promise<void>;
   paySettlement: (id: string, method: PaymentMethod) => Promise<void>;
   addSettlementAdjustment: (settlementId: string, amount: number, reason: string) => Promise<void>;
@@ -143,35 +143,43 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       params: Record<string, unknown>,
     ): Promise<T> {
       const actor = { id: profile.id, name: profile.fullName };
+      const event = COMMANDS[procedure]?.event ?? procedure;
       const command = {
         id: crypto.randomUUID(),
         type: procedure,
         label: COMMANDS[procedure]?.label ?? procedure,
         targetId: (Object.values(params).find((item) => typeof item === "string" && item.length === 36) as string | undefined) ?? null,
+        event,
+        payload: params,
       };
-      const event = COMMANDS[procedure]?.event ?? procedure;
       if (isDemo) {
         const now = new Date();
         try {
           if (!roles.includes(profile.role)) throw new Error("Tu rol no permite esta acción");
-          const outcome = demo(latest.current, now);
-          latest.current = rules.recordCommand(outcome.data, command, actor, { event }, now);
+          const outcome = rules.executeCommand(latest.current, command, actor, now, (current) => demo(current, now));
+          latest.current = outcome.data;
           setData(latest.current);
           return outcome.result;
         } catch (cause) {
           // Un comando rechazado queda en la bitácora sin revisión ni evento, y no cambia nada más.
           const reason = cause instanceof Error ? cause.message : "Rechazado";
-          latest.current = rules.recordCommand(latest.current, command, actor, { reason }, now);
+          latest.current = rules.recordCommand(latest.current, { ...command, payload: rules.commandPayload(params), result: null }, actor, { reason }, now);
           setData(latest.current);
           throw cause;
         }
       }
       if (!supabase) throw new Error("Supabase no está configurado");
-      const { data: result, error: rpcError } = await supabase.rpc(procedure, params);
-      await supabase.rpc("log_command", {
-        p_id: command.id, p_type: command.type, p_label: command.label, p_target_id: command.targetId,
-        p_event: rpcError ? null : event, p_reason: rpcError ? rpcError.message : null,
+      // La operación, su resultado y el comando se confirman en la misma transacción.
+      const { data: result, error: rpcError } = await supabase.rpc("execute_command", {
+        p_id: command.id, p_type: command.type, p_params: params, p_label: command.label, p_target_id: command.targetId,
       });
+      if (rpcError) {
+        // Si el id ya existía con otros datos, este registro también queda en conflicto: no hay escrituras.
+        await supabase.rpc("log_command", {
+          p_id: command.id, p_type: command.type, p_label: command.label, p_target_id: command.targetId,
+          p_event: null, p_reason: rpcError.message, p_payload: params, p_result: null,
+        });
+      }
       await refresh();
       if (rpcError) throw new Error(rpcError.message);
       return result as T;
@@ -305,8 +313,8 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
           p_date: input.kind === "mover_turno" ? input.date : null,
           p_shift: input.kind === "mover_turno" ? input.shift : null,
         }),
-      reviewChange: (id, approve, note) =>
-        run(["coordinacion"], (current, now) => plain(rules.reviewChange(current, id, approve, note, actor, now)), "review_change", { p_change_id: id, p_approve: approve, p_note: note }),
+      reviewChange: (id, approve, note, expectedRevision) =>
+        run(["coordinacion"], (current, now) => plain(rules.reviewChange(current, id, approve, note, actor, now, expectedRevision)), "review_change", { p_change_id: id, p_approve: approve, p_note: note, p_expected_revision: expectedRevision ?? 1 }),
       issueSettlement: (crewMemberId, period) =>
         run(["coordinacion"], (current, now) => plain(rules.issueSettlement(current, crewMemberId, period, now)), "issue_settlement", { p_crew_member_id: crewMemberId, p_period: period }),
       paySettlement: (id, method) =>

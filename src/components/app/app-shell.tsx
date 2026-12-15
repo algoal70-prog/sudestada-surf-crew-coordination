@@ -39,13 +39,13 @@ import type { Role } from "@/types";
 
 interface NavItem {
   label: string;
-  to: "/" | "/propuestas" | "/ordenes" | "/equipo" | "/cuadrillas" | "/facturacion" | "/informes" | "/bitacora";
+  to: "/inicio" | "/propuestas" | "/ordenes" | "/equipo" | "/cuadrillas" | "/facturacion" | "/informes" | "/bitacora";
   icon: ComponentType<{ className?: string }>;
   roles: Role[];
 }
 
 const navItems: NavItem[] = [
-  { label: "Inicio", to: "/", icon: LayoutDashboard, roles: ["coordinacion", "responsable", "profe", "equipo"] },
+  { label: "Inicio", to: "/inicio", icon: LayoutDashboard, roles: ["coordinacion", "responsable", "profe", "equipo"] },
   { label: "Solicitudes", to: "/propuestas", icon: FileText, roles: ["coordinacion", "responsable"] },
   { label: "Órdenes", to: "/ordenes", icon: ClipboardList, roles: ["coordinacion", "responsable", "profe", "equipo"] },
   { label: "Equipo", to: "/equipo", icon: Waves, roles: ["coordinacion", "equipo"] },
@@ -56,7 +56,7 @@ const navItems: NavItem[] = [
 ];
 
 const sectionNames: Record<string, string> = {
-  "/": "Panel general",
+  "/inicio": "Panel general",
   "/propuestas": "Solicitudes y presupuestos",
   "/ordenes": "Órdenes de jornada",
   "/equipo": "Equipo e inventario",
@@ -68,7 +68,7 @@ const sectionNames: Record<string, string> = {
 };
 
 function isActive(pathname: string, to: string) {
-  return to === "/" ? pathname === "/" : pathname.startsWith(to);
+  return to === "/inicio" ? pathname === "/inicio" : pathname.startsWith(to);
 }
 
 export function AppShell() {
@@ -79,8 +79,7 @@ export function AppShell() {
   const visibleItems = navItems.filter((item) => item.roles.includes(profile.role));
   const mobileItems = visibleItems.slice(0, 4);
   const overflowItems = visibleItems.slice(4);
-  const currentSection = Object.entries(sectionNames).find(([path]) => path !== "/" && location.pathname.startsWith(path))?.[1]
-    ?? (location.pathname === "/" ? sectionNames["/"] : "Detalle de jornada");
+  const currentSection = Object.entries(sectionNames).find(([path]) => location.pathname.startsWith(path))?.[1] ?? "Detalle de jornada";
 
   if (authLoading) return <LoadingScreen label="Verificando tu acceso…" />;
 
@@ -88,7 +87,7 @@ export function AppShell() {
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-sidebar lg:flex">
         <div className="flex h-24 items-center border-b border-sidebar-border px-6">
-          <Link to="/" aria-label="Sudestada, inicio"><Logo inverse /></Link>
+          <Link to="/inicio" aria-label="Sudestada, panel de gestión"><Logo inverse /></Link>
         </div>
         <div className="px-4 pb-2 pt-7">
           <p className="px-3 text-[9px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/45">Gestión de jornadas</p>

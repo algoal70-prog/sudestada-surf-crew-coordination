@@ -180,7 +180,7 @@ export function DepositDialog({ proposal }: { proposal: Proposal }) {
       title="Registrar la seña"
       description="Con la seña el precio queda congelado y se reservan equipo y cuadrilla para el turno."
       submitLabel={`Registrar ${currency.format(proposal.depositAmount)} y confirmar`}
-      success="Seña registrada. La orden ya tiene su reserva."
+      success="Seña registrada. Revisá el estado y los faltantes de la orden."
       onSubmit={async () => {
         const orderId = await registerDeposit(proposal.id, method);
         await navigate({ to: "/ordenes/$id", params: { id: orderId } });
@@ -191,7 +191,7 @@ export function DepositDialog({ proposal }: { proposal: Proposal }) {
         <p className="font-display text-4xl font-semibold">{currency.format(proposal.depositAmount)}</p>
       </div>
       <Field label="Medio de cobro"><MethodSelect value={method} onChange={setMethod} /></Field>
-      <p className="text-xs text-muted-foreground">Si falta equipo o profes en el turno, la orden queda «Confirmada con faltantes» para resolver antes de las 48 horas previas.</p>
+      <p className="text-xs text-muted-foreground">Si falta equipo o profes, queda «Confirmada con faltantes» y sin reservas parciales. Al resolver y reintentar se asigna todo junto.</p>
     </FormDialog>
   );
 }
