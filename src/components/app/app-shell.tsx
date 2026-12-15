@@ -137,7 +137,7 @@ export function AppShell() {
             {isDemo ? <span className="hidden rounded-full bg-warning-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-warning sm:inline">Modo demo</span> : null}
             <Button variant="ghost" size="icon" aria-label="Notificaciones" className="relative rounded-full">
               <Bell className="size-[18px]" />
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-warning" />
+              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-accent" />
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
