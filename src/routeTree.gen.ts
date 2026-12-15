@@ -11,6 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedCuadrillasRouteImport } from './routes/_authenticated/cuadrillas'
+import { Route as AuthenticatedEquipoRouteImport } from './routes/_authenticated/equipo'
+import { Route as AuthenticatedOrdenesRouteImport } from './routes/_authenticated/ordenes'
+import { Route as AuthenticatedPropuestasRouteImport } from './routes/_authenticated/propuestas'
+import { Route as AuthenticatedOrdenesIdRouteImport } from './routes/_authenticated/ordenes.$id'
+import { Route as AuthenticatedPropuestasIdRouteImport } from './routes/_authenticated/propuestas.$id'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -21,30 +28,111 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCuadrillasRoute = AuthenticatedCuadrillasRouteImport.update({
+  id: '/cuadrillas',
+  path: '/cuadrillas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEquipoRoute = AuthenticatedEquipoRouteImport.update({
+  id: '/equipo',
+  path: '/equipo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOrdenesRoute = AuthenticatedOrdenesRouteImport.update({
+  id: '/ordenes',
+  path: '/ordenes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPropuestasRoute = AuthenticatedPropuestasRouteImport.update({
+  id: '/propuestas',
+  path: '/propuestas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOrdenesIdRoute = AuthenticatedOrdenesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AuthenticatedOrdenesRoute,
+} as any)
+const AuthenticatedPropuestasIdRoute =
+  AuthenticatedPropuestasIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedPropuestasRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedRouteRoute
+  '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
+  '/cuadrillas': typeof AuthenticatedCuadrillasRoute
+  '/equipo': typeof AuthenticatedEquipoRoute
+  '/ordenes': typeof AuthenticatedOrdenesRouteWithChildren
+  '/propuestas': typeof AuthenticatedPropuestasRouteWithChildren
+  '/ordenes/$id': typeof AuthenticatedOrdenesIdRoute
+  '/propuestas/$id': typeof AuthenticatedPropuestasIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AuthenticatedRouteRoute
   '/auth': typeof AuthRoute
+  '/cuadrillas': typeof AuthenticatedCuadrillasRoute
+  '/equipo': typeof AuthenticatedEquipoRoute
+  '/ordenes': typeof AuthenticatedOrdenesRouteWithChildren
+  '/propuestas': typeof AuthenticatedPropuestasRouteWithChildren
+  '/': typeof AuthenticatedIndexRoute
+  '/ordenes/$id': typeof AuthenticatedOrdenesIdRoute
+  '/propuestas/$id': typeof AuthenticatedPropuestasIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_authenticated': typeof AuthenticatedRouteRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/cuadrillas': typeof AuthenticatedCuadrillasRoute
+  '/_authenticated/equipo': typeof AuthenticatedEquipoRoute
+  '/_authenticated/ordenes': typeof AuthenticatedOrdenesRouteWithChildren
+  '/_authenticated/propuestas': typeof AuthenticatedPropuestasRouteWithChildren
+  '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/ordenes/$id': typeof AuthenticatedOrdenesIdRoute
+  '/_authenticated/propuestas/$id': typeof AuthenticatedPropuestasIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/cuadrillas'
+    | '/equipo'
+    | '/ordenes'
+    | '/propuestas'
+    | '/ordenes/$id'
+    | '/propuestas/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth'
-  id: '__root__' | '/_authenticated' | '/auth'
+  to:
+    | '/auth'
+    | '/cuadrillas'
+    | '/equipo'
+    | '/ordenes'
+    | '/propuestas'
+    | '/'
+    | '/ordenes/$id'
+    | '/propuestas/$id'
+  id:
+    | '__root__'
+    | '/_authenticated'
+    | '/auth'
+    | '/_authenticated/cuadrillas'
+    | '/_authenticated/equipo'
+    | '/_authenticated/ordenes'
+    | '/_authenticated/propuestas'
+    | '/_authenticated/'
+    | '/_authenticated/ordenes/$id'
+    | '/_authenticated/propuestas/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  AuthenticatedRouteRoute: typeof AuthenticatedRouteRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
 }
 
@@ -64,11 +152,104 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/': {
+      id: '/_authenticated/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cuadrillas': {
+      id: '/_authenticated/cuadrillas'
+      path: '/cuadrillas'
+      fullPath: '/cuadrillas'
+      preLoaderRoute: typeof AuthenticatedCuadrillasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/equipo': {
+      id: '/_authenticated/equipo'
+      path: '/equipo'
+      fullPath: '/equipo'
+      preLoaderRoute: typeof AuthenticatedEquipoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ordenes': {
+      id: '/_authenticated/ordenes'
+      path: '/ordenes'
+      fullPath: '/ordenes'
+      preLoaderRoute: typeof AuthenticatedOrdenesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/propuestas': {
+      id: '/_authenticated/propuestas'
+      path: '/propuestas'
+      fullPath: '/propuestas'
+      preLoaderRoute: typeof AuthenticatedPropuestasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ordenes/$id': {
+      id: '/_authenticated/ordenes/$id'
+      path: '/$id'
+      fullPath: '/ordenes/$id'
+      preLoaderRoute: typeof AuthenticatedOrdenesIdRouteImport
+      parentRoute: typeof AuthenticatedOrdenesRoute
+    }
+    '/_authenticated/propuestas/$id': {
+      id: '/_authenticated/propuestas/$id'
+      path: '/$id'
+      fullPath: '/propuestas/$id'
+      preLoaderRoute: typeof AuthenticatedPropuestasIdRouteImport
+      parentRoute: typeof AuthenticatedPropuestasRoute
+    }
   }
 }
 
+interface AuthenticatedOrdenesRouteChildren {
+  AuthenticatedOrdenesIdRoute: typeof AuthenticatedOrdenesIdRoute
+}
+
+const AuthenticatedOrdenesRouteChildren: AuthenticatedOrdenesRouteChildren = {
+  AuthenticatedOrdenesIdRoute: AuthenticatedOrdenesIdRoute,
+}
+
+const AuthenticatedOrdenesRouteWithChildren =
+  AuthenticatedOrdenesRoute._addFileChildren(AuthenticatedOrdenesRouteChildren)
+
+interface AuthenticatedPropuestasRouteChildren {
+  AuthenticatedPropuestasIdRoute: typeof AuthenticatedPropuestasIdRoute
+}
+
+const AuthenticatedPropuestasRouteChildren: AuthenticatedPropuestasRouteChildren =
+  {
+    AuthenticatedPropuestasIdRoute: AuthenticatedPropuestasIdRoute,
+  }
+
+const AuthenticatedPropuestasRouteWithChildren =
+  AuthenticatedPropuestasRoute._addFileChildren(
+    AuthenticatedPropuestasRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCuadrillasRoute: typeof AuthenticatedCuadrillasRoute
+  AuthenticatedEquipoRoute: typeof AuthenticatedEquipoRoute
+  AuthenticatedOrdenesRoute: typeof AuthenticatedOrdenesRouteWithChildren
+  AuthenticatedPropuestasRoute: typeof AuthenticatedPropuestasRouteWithChildren
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCuadrillasRoute: AuthenticatedCuadrillasRoute,
+  AuthenticatedEquipoRoute: AuthenticatedEquipoRoute,
+  AuthenticatedOrdenesRoute: AuthenticatedOrdenesRouteWithChildren,
+  AuthenticatedPropuestasRoute: AuthenticatedPropuestasRouteWithChildren,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  AuthenticatedRouteRoute: AuthenticatedRouteRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport

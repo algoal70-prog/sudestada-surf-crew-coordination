@@ -135,6 +135,7 @@ export interface Movement {
   amount: number;
   direction: "entrada" | "salida" | "informativo";
   method: "Transferencia" | "Efectivo" | "Interno";
+  recipientId?: string | null;
   date: string;
   createdAt: string;
 }
