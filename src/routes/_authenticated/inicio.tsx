@@ -3,10 +3,11 @@ import { AlertTriangle, ArrowRight, CalendarDays, CircleDollarSign, ClipboardChe
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { OrderCard } from "@/components/app/order-card";
+import { ShiftBoard } from "@/components/app/shift-board";
 import { EmptyState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
 import { useNow } from "@/hooks/use-now";
 import { useVisibleData } from "@/hooks/use-visible-data";
-import { getBalance, getDraftSettlements, getOrderStatus, getProposalStatus, isActiveOrder, isLatestVersion } from "@/lib/business";
+import { getBalance, getDraftSettlements, getOrderStatus, getProposalStatus, isActiveOrder, isLatestVersion, toDateKey } from "@/lib/business";
 import { currency, formatDate } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
@@ -74,6 +75,8 @@ function DashboardPage() {
   const waiting = data.proposals.filter((item) => isLatestVersion(item, data.proposals) && getProposalStatus(item, now) === "aprobada_sin_sena");
   const pending = data.orders.reduce((sum, order) => sum + getBalance(order, data.movements), 0);
   const today = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" }).format(now);
+  const todayKey = toDateKey(now);
+  const todaySlots = [...new Map(active.filter((order) => order.date === todayKey).map((order) => [order.shift, { date: order.date, shift: order.shift }])).values()];
   return (
     <div className="animate-rise-in">
       <PageHeader eyebrow={today} title={`Hola, ${firstName}`} description="Lo que necesita tu atención antes del próximo turno." actions={<Button asChild className="rounded-xl"><Link to="/propuestas"><FilePlus2 className="size-4" /> Solicitudes</Link></Button>} />
@@ -83,6 +86,7 @@ function DashboardPage() {
         <StatCard label="Esperan seña" value={String(waiting.length)} detail={currency.format(waiting.reduce((sum, item) => sum + item.depositAmount, 0))} icon={<HandCoins className="size-4" />} />
         <StatCard label="Saldo por cobrar" value={currency.format(pending)} detail="De órdenes confirmadas" icon={<CircleDollarSign className="size-4" />} tone="success" />
       </div>
+      <div className="mt-6"><ShiftBoard slots={todaySlots} data={data} coordination title="Turnos de hoy" emptyText="Hoy no hay jornadas confirmadas. La pizarra queda lista para el próximo turno." /></div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.9fr)]">
         <section>
           <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-2xl font-semibold uppercase">Necesitan atención</h2><Button variant="ghost" size="sm" asChild className="text-primary"><Link to="/ordenes">Ver todas <ArrowRight className="size-4" /></Link></Button></div>

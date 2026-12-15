@@ -182,6 +182,19 @@
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);
   }
+
+  .chalkboard {
+    border: 5px solid var(--secondary);
+    background-color: var(--sidebar);
+    background-image: radial-gradient(color-mix(in oklab, var(--sidebar-foreground) 5%, transparent) 0.7px, transparent 0.7px);
+    background-size: 7px 7px;
+    box-shadow: inset 0 0 32px color-mix(in oklab, var(--sidebar) 82%, transparent), var(--shadow-soft);
+  }
+
+  .safety-sheet {
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 27px, color-mix(in oklab, var(--primary) 4%, transparent) 28px);
+    box-shadow: 3px 4px 0 color-mix(in oklab, var(--secondary) 72%, transparent), var(--shadow-soft);
+  }
 }
 
 @keyframes rise-in {

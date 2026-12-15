@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CancelDialog, ChangeDialog, DamageDialog, MemberDialog, MovementDialog, RescheduleDialog, SeaShiftDialog } from "@/components/app/dialogs";
 import { act } from "@/components/app/form-dialog";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/app/primitives";
+import { SafetyChecklist } from "@/components/app/safety-checklist";
 import { useNow } from "@/hooks/use-now";
 import { useVisibleData } from "@/hooks/use-visible-data";
 import {
@@ -173,7 +174,9 @@ function OrderDetailPage() {
         </TabsContent>
 
         <TabsContent value="cierre">
-          <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="space-y-5">
+            <SafetyChecklist order={order} data={data} />
+            <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
             <Card className="py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Cierre de jornada</CardTitle><p className="text-xs text-muted-foreground">Cada profe carga presentes y horas reales; el encargado controla la devolución.</p></CardHeader><CardContent className="space-y-4 pb-5">
               <div><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Horas reales</p><div className="space-y-2">{assignments.map((assignment) => <HoursRow key={assignment.id} assignment={assignment} name={data.crew.find((item) => item.id === assignment.crewMemberId)?.fullName ?? "Cuadrilla"} editable={active && (coordination || ownCrewIds.includes(assignment.crewMemberId))} />)}{!assignments.length ? <p className="text-sm text-muted-foreground">{profile.role === "profe" || coordination ? "Sin cuadrilla asignada." : "Las horas las carga cada profe."}</p> : null}</div></div>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-3"><div><p className="text-sm font-semibold">Devolución del equipo</p><p className="text-[11px] text-muted-foreground">{order.returnChecked ? "Controlada." : "Pendiente de control. Un daño se informa antes de dar el visto bueno."}</p></div>{order.returnChecked ? <Check className="size-4 text-success" /> : active && canSeeResources ? <div className="flex flex-wrap justify-end gap-2"><DamageDialog orderId={order.id} label="Daño" /><Button size="sm" className="rounded-lg" onClick={() => void act(() => confirmReturn(id), "Devolución controlada")}>Devolución controlada</Button></div> : null}</div>
@@ -181,6 +184,7 @@ function OrderDetailPage() {
               {order.status === "cerrada" && order.closedAt ? <p className="rounded-xl bg-success-soft p-3 text-xs text-success">Cerrada el {formatDateTime(order.closedAt)}.</p> : null}
             </CardContent></Card>
             {coordination ? <Card className="py-0 shadow-soft"><CardHeader className="pt-5"><CardTitle className="font-display text-2xl uppercase">Movimientos</CardTitle></CardHeader><CardContent className="pb-5"><div className="divide-y">{movements.map((movement) => <div key={movement.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{movement.concept}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{movementTypeLabels[movement.type]} · {movement.method} · {formatDate(movement.date)}</p></div><p className="text-sm font-semibold">{movement.direction === "salida" ? "−" : movement.direction === "entrada" ? "+" : ""}{currency.format(movement.amount)}</p></div>)}{!movements.length ? <p className="py-8 text-center text-sm text-muted-foreground">Sin movimientos.</p> : null}</div><p className="mt-3 rounded-xl bg-muted p-3 text-[11px] text-muted-foreground">Los movimientos no se borran. Las correcciones se cargan como ajustes.</p></CardContent></Card> : null}
+            </div>
           </div>
         </TabsContent>
       </Tabs>
