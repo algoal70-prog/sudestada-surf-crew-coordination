@@ -353,7 +353,7 @@ export function ChangeDialog({ order, member }: { order: Order; member?: GroupMe
   const [reason, setReason] = useState("");
   return (
     <FormDialog
-      trigger={<Button variant="outline" size="sm" className="rounded-lg">{member ? "Proponer otro talle" : "Proponer otro turno"}</Button>}
+      trigger={<Button variant="outline" size="sm" className="rounded-lg">{member ? "Proponer otro talle" : order.status === "en_alerta" ? "Elegir otra fecha" : "Proponer otro turno"}</Button>}
       title={member ? "Proponer cambio de talle" : "Proponer cambio de turno"}
       description="El cambio no se aplica solo: queda pendiente hasta que coordinación lo revise."
       submitLabel="Enviar a revisión"

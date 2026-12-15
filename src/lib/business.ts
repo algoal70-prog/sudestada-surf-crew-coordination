@@ -7,6 +7,7 @@ import type {
   CrewAssignment,
   CrewMember,
   DamageReport,
+  Group,
   EquipmentReservation,
   GroupMember,
   InventoryItem,
@@ -20,6 +21,7 @@ import type {
   PaymentMethod,
   Proposal,
   ProposalStatus,
+  Role,
   SeaReport,
   SeaStatus,
   Settlement,
@@ -306,6 +308,19 @@ function buildProposal(
     notes: input.notes,
     createdAt: now.toISOString(),
   };
+}
+
+/** Quién carga una solicitud: coordinación para cualquier grupo; el responsable solo para el suyo y sin emitir versiones. */
+export function getRequestBlocker(
+  actor: { id: string; role: Role },
+  group: Pick<Group, "responsibleId"> | undefined,
+  isNewVersion = false,
+): string | null {
+  if (actor.role === "coordinacion") return null;
+  if (actor.role !== "responsable") return "Tu rol no permite esta acción";
+  if (isNewVersion) return "Las nuevas versiones del presupuesto las emite coordinación";
+  if (!group || group.responsibleId !== actor.id) return "Solo podés cargar solicitudes para tu propio grupo";
+  return null;
 }
 
 export function createProposal(data: OperationsData, input: ProposalInput, now: Date) {

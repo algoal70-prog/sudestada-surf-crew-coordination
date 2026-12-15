@@ -38,7 +38,7 @@ function ProposalsPage() {
 
   return (
     <div className="animate-rise-in">
-      <PageHeader eyebrow="Del primer mensaje a la seña" title="Solicitudes" description="Cada pedido se presupuesta, se aprueba en su última versión y se confirma con la seña." actions={profile.role === "coordinacion" ? <NewProposalDialog /> : undefined} />
+      <PageHeader eyebrow="Del primer mensaje a la seña" title="Solicitudes" description="Cada pedido se presupuesta, se aprueba en su última versión y se confirma con la seña." actions={<NewProposalDialog />} />
       <div className="mb-6 grid grid-cols-3 gap-3">
         <StatCard label="Por responder" value={String(latest.filter(({ status }) => ["solicitud", "cambios_pedidos"].includes(status)).length)} detail="Solicitudes y cambios" icon={<FileText className="size-4" />} />
         <StatCard label="Presupuestadas" value={String(latest.filter(({ status }) => status === "presupuestada").length)} detail="Vencen a los 7 días" icon={<FileCheck2 className="size-4" />} tone="warning" />

@@ -28,6 +28,7 @@ import {
   getCrewRequirements,
   getDraftSettlements,
   getProposalStatus,
+  getRequestBlocker,
   hasOpenWaterQualifiedCrew,
   issueSettlement,
   paySettlement,
@@ -570,5 +571,20 @@ describe("Bitácora de comandos y cambios propuestos", () => {
     const rejected = reviewChange(proposed, changeId, false, "No hay talle S libre", coordination, NOW);
     expect(rejected.members[0]?.wetsuitSize).toBe("M");
     expect(rejected.reservations).toEqual(proposed.reservations);
+  });
+});
+
+describe("Quién carga una solicitud", () => {
+  const own = { responsibleId: "r1" };
+  it("el responsable carga la solicitud de su propio grupo, no la de otro", () => {
+    expect(getRequestBlocker({ id: "r1", role: "responsable" }, own)).toBeNull();
+    expect(getRequestBlocker({ id: "r2", role: "responsable" }, own)).toContain("tu propio grupo");
+  });
+  it("las nuevas versiones las emite coordinación", () => {
+    expect(getRequestBlocker({ id: "r1", role: "responsable" }, own, true)).toContain("coordinación");
+    expect(getRequestBlocker({ id: "c1", role: "coordinacion" }, own, true)).toBeNull();
+  });
+  it("profes y encargado de equipo no cargan solicitudes", () => {
+    expect(getRequestBlocker({ id: "p1", role: "profe" }, own)).toContain("rol");
   });
 });

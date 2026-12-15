@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ShiftSelect } from "@/components/app/dialogs";
 import { Field, FormDialog, fieldClass } from "@/components/app/form-dialog";
-import { useOperations, type NewProposalInput } from "@/contexts/operations-context";
+import type { NewProposalInput } from "@/contexts/operations-context";
+import { useVisibleData } from "@/hooks/use-visible-data";
 import { useNow } from "@/hooks/use-now";
 import { ACTIVITY_RULES, addDays, calculateBudget, getBlockSchedule, getCrewRequirements, toDateKey, validateRequest } from "@/lib/business";
 import { currency } from "@/lib/format";
@@ -21,10 +22,11 @@ function withGuidance(error: string) {
 
 /** Carga una solicitud nueva o, con `base`, emite una nueva versión del presupuesto. */
 export function NewProposalDialog({ base }: { base?: Proposal }) {
-  const { data, createProposal, createProposalVersion } = useOperations();
+  const { data, profile, createProposal, createProposalVersion } = useVisibleData();
+  const group = profile.role === "responsable";
   const navigate = useNavigate();
   const now = useNow();
-  const [newGroup, setNewGroup] = useState(false);
+  const [newGroup, setNewGroup] = useState(() => !base && data.groups.length === 0);
   const [form, setForm] = useState({
     groupId: base?.groupId ?? data.groups[0]?.id ?? "",
     name: "",
@@ -71,18 +73,18 @@ export function NewProposalDialog({ base }: { base?: Proposal }) {
   return (
     <FormDialog
       wide
-      trigger={base ? <Button variant="outline" className="w-full rounded-xl"><CopyPlus className="size-4" /> Nueva versión</Button> : <Button className="rounded-xl"><Plus className="size-4" /> Nueva solicitud</Button>}
+      trigger={base ? <Button variant="outline" className="w-full rounded-xl"><CopyPlus className="size-4" /> Nueva versión</Button> : <Button className="rounded-xl"><Plus className="size-4" /> {group ? "Pedir una jornada" : "Nueva solicitud"}</Button>}
       title={base ? `Nueva versión · ${base.code}` : "Armá la propuesta para tu grupo"}
       description={base ? "La versión anterior queda reemplazada: solo se aprueba la última." : "Contanos quiénes vienen y qué quieren hacer. El presupuesto se calcula por integrante y por bloque."}
-      submitLabel={base ? "Emitir nueva versión" : "Guardar solicitud"}
-      success={base ? "Nueva versión presupuestada" : "Solicitud registrada"}
+      submitLabel={base ? "Emitir nueva versión" : group ? "Enviar solicitud" : "Guardar solicitud"}
+      success={base ? "Nueva versión presupuestada" : group ? "¡Listo! Recibimos tu solicitud y te armamos el presupuesto" : "Solicitud registrada"}
       disabled={!valid}
       onSubmit={submit}
     >
       {!base ? (
         <>
           <div className="grid grid-cols-2 rounded-xl bg-muted p-1">
-            <button type="button" onClick={() => setNewGroup(false)} className={!newGroup ? "rounded-lg bg-card px-3 py-2 text-xs font-semibold shadow-soft" : "px-3 py-2 text-xs text-muted-foreground"}>Grupo existente</button>
+            <button type="button" onClick={() => setNewGroup(false)} className={!newGroup ? "rounded-lg bg-card px-3 py-2 text-xs font-semibold shadow-soft" : "px-3 py-2 text-xs text-muted-foreground"}>{group ? "Mi grupo" : "Grupo existente"}</button>
             <button type="button" onClick={() => setNewGroup(true)} className={newGroup ? "rounded-lg bg-card px-3 py-2 text-xs font-semibold shadow-soft" : "px-3 py-2 text-xs text-muted-foreground"}>Nuevo grupo</button>
           </div>
           {!newGroup ? (
@@ -121,7 +123,7 @@ export function NewProposalDialog({ base }: { base?: Proposal }) {
       ) : budget && crew ? (
         <div className="rounded-2xl bg-secondary p-4 text-secondary-foreground">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><Calculator className="size-5" /><div><p className="text-xs">Presupuesto</p><p className="text-[10px] opacity-70">Seña del 40 %: {currency.format(budget.depositAmount)}</p></div></div>
+            <div className="flex items-center gap-2"><Calculator className="size-5" /><div><p className="text-xs">{group ? "Presupuesto estimado" : "Presupuesto"}</p><p className="text-[10px] opacity-70">Seña del 40 %: {currency.format(budget.depositAmount)}</p></div></div>
             <p className="font-display text-3xl font-semibold">{currency.format(budget.total)}</p>
           </div>
           <p className="mt-3 border-t border-secondary-foreground/15 pt-3 text-[11px] opacity-80">

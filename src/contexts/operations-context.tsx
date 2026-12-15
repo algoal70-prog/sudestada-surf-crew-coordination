@@ -223,9 +223,11 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       error,
       refresh,
       async createProposal(input) {
-        if (profile.role !== "coordinacion") throw new Error("Tu rol no permite esta acción");
+        const existing = input.newGroup ? { responsibleId: profile.id } : latest.current.groups.find((item) => item.id === input.groupId);
+        const blocker = rules.getRequestBlocker(profile, existing);
+        if (blocker) throw new Error(blocker);
         const full = { ...input, groupId: await resolveGroup(input) };
-        return run(["coordinacion"], (current, now) => {
+        return run(["coordinacion", "responsable"], (current, now) => {
           const created = rules.createProposal(current, full, now);
           return { data: created.data, result: created.proposalId };
         }, "create_proposal", proposalParams(full, null));

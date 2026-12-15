@@ -394,6 +394,8 @@ create policy "Mar visible" on public.sea_reports for select to authenticated us
 create policy "Grupos por rol" on public.groups for select to authenticated
 using ((select public.is_coordination()) or (select public.is_equipment()) or (select public.can_access_group(id)));
 create policy "Coordinación crea grupos" on public.groups for insert to authenticated with check ((select public.is_coordination()));
+create policy "Responsable crea su grupo" on public.groups for insert to authenticated
+  with check (responsible_id = (select auth.uid()) and (select public.has_role((select auth.uid()), 'responsable')));
 create policy "Coordinación actualiza grupos" on public.groups for update to authenticated
 using ((select public.is_coordination())) with check ((select public.is_coordination()));
 
@@ -711,7 +713,14 @@ declare
   v_instructors integer;
   v_lifeguards integer;
 begin
-  perform public._require('coordinacion');
+  perform public._require('coordinacion', 'responsable');
+  -- El responsable carga la solicitud de su propio grupo; presupuestar y versionar es de coordinación.
+  if not (select public.is_coordination()) then
+    if p_previous_id is not null then raise exception 'Las nuevas versiones del presupuesto las emite coordinación'; end if;
+    if not exists (select 1 from public.groups where id = p_group_id and responsible_id = (select auth.uid())) then
+      raise exception 'Solo podés cargar solicitudes para tu propio grupo';
+    end if;
+  end if;
   perform public._validate_request(p_activity, p_participants, p_blocks, p_min_age, p_max_age);
   if public._shift_start(p_date, p_shift) <= now() then raise exception 'La fecha solicitada tiene que ser futura'; end if;
   select * into r from public.activity_rules where activity = p_activity;
