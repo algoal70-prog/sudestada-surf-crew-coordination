@@ -17,7 +17,7 @@ export function OrderCard({ order, group, data, showResources = true }: { order:
   const month = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "America/Argentina/Buenos_Aires" }).format(day).replace(".", "");
   return (
     <Link to="/ordenes/$id" params={{ id: order.id }} className="group block">
-      <Card className="border-border/80 py-0 shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-lifted">
+      <Card className="border-border bg-card py-0 shadow-soft transition-all group-hover:-translate-y-0.5 group-hover:border-primary group-hover:shadow-lifted">
         <CardContent className="p-4 sm:p-5">
           <div className="flex gap-4">
             <div className="flex h-[62px] w-[54px] shrink-0 flex-col items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
@@ -27,8 +27,8 @@ export function OrderCard({ order, group, data, showResources = true }: { order:
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{orderTitle(order, group)}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{orderActivity(order)} · {order.code}</p>
+                  <p className="truncate text-[15px] font-bold">{orderTitle(order, group)}</p>
+                  <p className="mt-0.5 truncate text-xs font-medium text-foreground/65">{orderActivity(order)} · {order.code}</p>
                 </div>
                 <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
               </div>

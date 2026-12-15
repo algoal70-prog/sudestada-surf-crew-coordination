@@ -124,7 +124,7 @@ export function AppShell() {
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-md sm:px-6 lg:h-20 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b-2 border-border bg-background/95 px-4 backdrop-blur-md sm:px-6 lg:h-20 lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
             <Logo compact />
             <div>
@@ -194,12 +194,12 @@ export function AppShell() {
         </main>
       </div>
 
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex h-[70px] items-start justify-around border-t bg-card px-1 pt-2 shadow-lifted lg:hidden">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex h-[70px] items-start justify-around border-t-2 border-border bg-card px-1 pt-2 shadow-lifted lg:hidden">
         {mobileItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(location.pathname, item.to);
           return (
-            <Link key={item.to} to={item.to} className={cn("flex min-w-16 flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground", active && "text-primary")}>
+            <Link key={item.to} to={item.to} className={cn("flex min-w-16 flex-col items-center gap-1 rounded-xl px-2 py-1 text-[10px] font-medium text-muted-foreground", active && "bg-secondary font-bold text-primary")}>
               <Icon className={cn("size-5", active && "stroke-[2.5]")} />
               <span className="max-w-16 truncate">{item.label}</span>
             </Link>
