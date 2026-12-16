@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, Check, PackageCheck, Search, Waves, Wrench } from "lucide-react";
+import { AlertTriangle, Check, PackageCheck, Search, Waves, Wind, Wrench } from "lucide-react";
 import { AccessDenied } from "@/components/app/access-denied";
 import { DamageDialog, ShiftSelect } from "@/components/app/dialogs";
 import { act } from "@/components/app/form-dialog";
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/equipo")({
 });
 
 const TONES: Record<ItemDisplayStatus, string> = {
+  secando: "bg-info-soft text-primary",
   disponible: "bg-success-soft text-success",
   reservado: "bg-warning-soft text-warning",
   en_uso: "bg-secondary text-secondary-foreground",
@@ -29,7 +30,7 @@ const TONES: Record<ItemDisplayStatus, string> = {
 };
 
 function EquipmentPage() {
-  const { data, profile, repairDamage, retireItem, confirmReturn } = useVisibleData();
+  const { data, profile, repairDamage, retireItem, setItemDrying, confirmReturn } = useVisibleData();
   const now = useNow();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("todas");
@@ -46,7 +47,7 @@ function EquipmentPage() {
   const visible = rows.filter(({ item }) => `${item.assetCode} ${item.name} ${item.size}`.toLowerCase().includes(search.toLowerCase()) && (category === "todas" || item.category === category));
   const quota = [...new Map(rows.map(({ item }) => [`${item.category}|${item.size}`, item])).values()].map((sample) => {
     const group = rows.filter(({ item }) => item.category === sample.category && item.size === sample.size);
-    const usable = group.filter(({ status }) => status !== "en_reparacion" && status !== "baja");
+    const usable = group.filter(({ status }) => status !== "en_reparacion" && status !== "baja" && status !== "secando");
     return { label: `${sample.category === "Traje" ? "Trajes" : sample.name} ${sample.size}`, total: usable.length, free: usable.filter(({ status }) => status === "disponible").length };
   });
   const toCheck = data.orders.filter((order) => getOrderStatus(order, now) === "realizada" && !order.returnChecked);
@@ -55,9 +56,10 @@ function EquipmentPage() {
   return (
     <div className="animate-rise-in">
       <PageHeader eyebrow="Cada unidad cuenta" title="Equipo" description="El cupo se mira por turno: cada turno de cada fecha arranca con todo disponible." actions={<DamageDialog />} />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Unidades" value={String(data.inventory.filter((item) => item.status !== "baja").length)} detail="En el inventario" icon={<PackageCheck className="size-4" />} />
         <StatCard label="Reservadas" value={String(rows.filter(({ status }) => status === "reservado" || status === "en_uso").length)} detail="En el turno elegido" icon={<Waves className="size-4" />} tone="warning" />
+        <StatCard label="Secándose" value={String(data.inventory.filter((item) => item.status === "secando").length)} detail="Sin daño · fuera de cupo" icon={<Wind className="size-4" />} />
         <StatCard label="En reparación" value={String(data.inventory.filter((item) => item.status === "en_reparacion").length)} detail="No se reservan" icon={<Wrench className="size-4" />} />
         <StatCard label="Por controlar" value={String(toCheck.length)} detail="Devoluciones pendientes" icon={<AlertTriangle className="size-4" />} tone="warning" />
       </div>
@@ -75,8 +77,9 @@ function EquipmentPage() {
             {visible.map(({ item, status }) => (
               <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
                 <div className="min-w-0"><p className="truncate text-xs font-semibold"><span className="text-primary">{item.assetCode}</span> · {item.name} · {item.size}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{item.condition}</p></div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${TONES[status]}`}>{itemStatusLabels[status]}</span>
+                  {item.status === "disponible" || item.status === "secando" ? <Button variant="outline" size="icon" className="size-7" aria-label={`${item.status === "secando" ? "Marcar seco" : "Poner a secar"} ${item.assetCode}`} title={item.status === "secando" ? "Marcar seco" : "Poner a secar"} onClick={() => void act(() => setItemDrying(item.id, item.status !== "secando"), item.status === "secando" ? "Equipo seco: vuelve al cupo" : "Equipo secándose: fuera del cupo, sin daño")}>{item.status === "secando" ? <Check className="size-3" /> : <Wind className="size-3" />}</Button> : null}
                   {item.status !== "baja" ? <Button variant="ghost" size="sm" className="h-7 px-2 text-[10px] text-muted-foreground" onClick={() => void act(() => retireItem(item.id), `${item.assetCode} dada de baja`)}>Dar de baja</Button> : null}
                 </div>
               </div>

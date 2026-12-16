@@ -1076,6 +1076,20 @@ export function repairDamage(data: OperationsData, damageId: string, now: Date):
   };
 }
 
+/** El secado es temporal: no crea daño ni costo, y volver a disponible exige que ya esté seco. */
+export function setItemDrying(data: OperationsData, itemId: string, drying: boolean, now: Date): OperationsData {
+  const item = data.inventory.find((unit) => unit.id === itemId);
+  if (!item || (drying ? item.status !== "disponible" : item.status !== "secando")) {
+    throw new Error(drying ? "Solo se pone a secar equipo disponible" : "Solo se marca seco el equipo que está secándose");
+  }
+  let next: OperationsData = { ...data, inventory: data.inventory.map((unit) => unit.id === itemId ? { ...unit, status: drying ? "secando" : "disponible" } : unit) };
+  if (drying) {
+    const affected = data.reservations.filter((reservation) => reservation.itemId === itemId && reservation.date >= toDateKey(now));
+    for (const orderId of new Set(affected.map((reservation) => reservation.orderId))) next = refreshOrder(next, orderId, now);
+  }
+  return next;
+}
+
 export function retireItem(data: OperationsData, itemId: string, now: Date): OperationsData {
   const today = toDateKey(now);
   const affected = data.reservations.filter((item) => item.itemId === itemId && item.date >= today).map((item) => item.orderId);

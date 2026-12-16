@@ -45,6 +45,7 @@ export const orderStatusLabels: Record<OrderDisplayStatus, string> = {
 };
 
 export const itemStatusLabels: Record<ItemDisplayStatus, string> = {
+  secando: "Secándose",
   disponible: "Disponible",
   reservado: "Reservado",
   en_uso: "En uso",

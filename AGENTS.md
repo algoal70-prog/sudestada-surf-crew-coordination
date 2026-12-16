@@ -36,3 +36,6 @@ use the editor.
 - Rule tables are written only through procedures (the browser has SELECT plus RLS); do not add direct inserts or updates from the client, so no path can skip a rule.
 - Statuses that depend on the clock (expired budget, in progress, done) are derived from timestamps at read time, not stored, so no scheduled job is needed.
 - Demo data is built by replaying the rule functions in `src/data/demo.ts`; the command log and change-proposal seed is appended as history and never re-executed, so seeded stock and codes stay stable.
+
+- Demo crew access mappings must be hydrated without replaying domain commands or changing existing resource assignments, so adding test logins never consumes capacity again.
+- Drying is an explicit reversible inventory state, separate from damage reports; both rule adapters exclude it from allocations until staff mark the item dry.

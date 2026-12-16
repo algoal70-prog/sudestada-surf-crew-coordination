@@ -19,3 +19,9 @@
 - [x] Conciliar informes y CSV, incluidos indicadores sin datos aplicables.
 - [x] Verificar a 360 px el sitio público, el portal del responsable y la jornada del profe, además del caso de dominio con reintento.
 - [x] Aplicar tono en voseo para grupos, mensajes con acción sugerida y lectura operativa diferenciada para equipo y cuadrilla.
+
+- [ ] Asociar accesos a los cinco profes del colegio sin alterar las clases individuales reservadas.
+- [ ] Diferenciar material secándose de material averiado y probar su disponibilidad.
+- [ ] Repetir el recorrido móvil con la carga de horas desde cada acceso individual.
+- [ ] Comprobar solicitudes de colegio, empresa y egresados y cupo efectivo del sábado.
+- [ ] Ejecutar las pruebas automatizadas actualizadas y la prueba integral contra una base real.

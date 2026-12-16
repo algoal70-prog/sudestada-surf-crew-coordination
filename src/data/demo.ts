@@ -31,7 +31,12 @@ export const demoProfiles: Profile[] = [
   { id: "demo-profe", fullName: "Profe A", email: "profe.a@sudestada.demo", phone: "+54 9 223 555-0103", role: "profe", specialty: "Instructor de surf · Natación" },
   { id: "demo-profe-2", fullName: "Profe B", email: "profe.b@sudestada.demo", phone: "+54 9 223 555-0106", role: "profe", specialty: "Instructor de surf · Educación física" },
   { id: "demo-equipo", fullName: "Encargado de equipo", email: "equipo@sudestada.demo", phone: "+54 9 223 555-0104", role: "equipo", specialty: "Inventario y reparaciones" },
+  ..."CDEFGHI".split("").map((letter): Profile => ({ id: `demo-profe-${letter.toLowerCase()}`, fullName: `Profe ${letter}`, email: `profe.${letter.toLowerCase()}@sudestada.demo`, phone: "", role: "profe" })),
+  { id: "demo-responsable-3", fullName: "Responsable Empresa", email: "empresa@sudestada.demo", phone: "", role: "responsable" },
+  { id: "demo-responsable-6", fullName: "Responsable Egresados", email: "egresados@sudestada.demo", phone: "", role: "responsable" },
 ];
+
+export const demoCrewProfileIds = ["demo-profe", "demo-profe-2", ..."CDEFGHI".split("").map((letter) => `demo-profe-${letter.toLowerCase()}`)];
 
 const group = (id: string, name: string, kind: Group["kind"], responsibleId: string, ageRange: string, notes: string): Group => ({
   id, name, kind, contactName: `Contacto ${name}`, email: `${id}@sudestada.demo`, phone: "+54 9 223 555-0100", responsibleId, ageRange, notes,
@@ -91,7 +96,7 @@ const SPECIALTIES: string[][] = [
 ];
 const crew: CrewMember[] = SPECIALTIES.map((specialties, index) => ({
   id: `c${index + 1}`,
-  profileId: index === 0 ? "demo-profe" : index === 1 ? "demo-profe-2" : null,
+  profileId: demoCrewProfileIds[index] ?? null,
   fullName: `Profe ${"ABCDEFGHI"[index]}`,
   phone: `+54 9 223 555-01${String(index + 11)}`,
   specialties,

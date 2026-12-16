@@ -32,7 +32,7 @@ export type ProposalStatus =
 /** Estados guardados de una orden. En curso y Realizada se deducen de la hora del turno. */
 export type OrderStatus = "confirmada" | "confirmada_faltantes" | "en_alerta" | "reprogramada" | "cerrada" | "cancelada";
 export type OrderDisplayStatus = OrderStatus | "en_curso" | "realizada";
-export type ItemDisplayStatus = "disponible" | "reservado" | "en_uso" | "en_reparacion" | "baja";
+export type ItemDisplayStatus = "secando" | "disponible" | "reservado" | "en_uso" | "en_reparacion" | "baja";
 export type OrderKind = "grupo" | "individual";
 export type SeaStatus = "pendiente" | "apto" | "restringido" | "no_apto";
 export type MovementType =
@@ -149,7 +149,7 @@ export interface InventoryItem {
   name: string;
   category: ItemCategory;
   size: string;
-  status: "disponible" | "en_reparacion" | "baja";
+  status: "disponible" | "secando" | "en_reparacion" | "baja";
   condition: "Nuevo" | "Bueno" | "Regular";
   purchaseDate: string;
 }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createDemoData } from "@/data/demo";
+import { createDemoData, demoCrewProfileIds } from "@/data/demo";
 import * as rules from "@/lib/business";
 import { fetchOperations, snakeify } from "@/lib/supabase-repository";
 import { supabase } from "@/lib/supabase";
@@ -47,6 +47,7 @@ interface OperationsContextValue {
   reportDamage: (input: Pick<DamageReport, "itemId" | "orderId" | "description" | "repairCost">) => Promise<void>;
   repairDamage: (id: string) => Promise<void>;
   retireItem: (id: string) => Promise<void>;
+  setItemDrying: (id: string, drying: boolean) => Promise<void>;
   proposeChange: (input: rules.ChangeInput) => Promise<void>;
   reviewChange: (id: string, approve: boolean, note: string, expectedRevision?: number) => Promise<void>;
   issueSettlement: (crewMemberId: string, period: string) => Promise<void>;
@@ -78,6 +79,7 @@ export const COMMANDS: Record<string, { label: string; event: string }> = {
   add_movement: { label: "Registrar movimiento", event: "MovimientoRegistrado" },
   report_damage: { label: "Informar daño", event: "DañoInformado" },
   repair_damage: { label: "Marcar reparado", event: "EquipoReparado" },
+  set_item_drying: { label: "Cambiar estado de secado", event: "SecadoActualizado" },
   retire_item: { label: "Dar de baja equipo", event: "EquipoDadoDeBaja" },
   issue_settlement: { label: "Emitir liquidación", event: "LiquidaciónEmitida" },
   pay_settlement: { label: "Pagar liquidación", event: "LiquidaciónPagada" },
@@ -115,7 +117,12 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
-          setData(JSON.parse(saved) as OperationsData);
+          const parsed = JSON.parse(saved) as OperationsData;
+          // Completa accesos de la demo existente sin reejecutar la semilla ni cambiar las reservas.
+          setData({ ...parsed, crew: parsed.crew.map((member) => {
+            const index = Number(member.id.replace("c", "")) - 1;
+            return { ...member, profileId: demoCrewProfileIds[index] ?? member.profileId };
+          }) });
         } catch {
           window.localStorage.removeItem(STORAGE_KEY);
         }
@@ -305,6 +312,8 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
         }),
       repairDamage: (id) =>
         run(["coordinacion", "equipo"], (current, now) => plain(rules.repairDamage(current, id, now)), "repair_damage", { p_damage_id: id }),
+      setItemDrying: (id, drying) =>
+        run(["coordinacion", "equipo"], (current, now) => plain(rules.setItemDrying(current, id, drying, now)), "set_item_drying", { p_item_id: id, p_drying: drying }),
       retireItem: (id) =>
         run(["coordinacion", "equipo"], (current, now) => plain(rules.retireItem(current, id, now)), "retire_item", { p_item_id: id }),
       proposeChange: (input) =>

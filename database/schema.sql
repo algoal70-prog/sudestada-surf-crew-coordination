@@ -135,7 +135,7 @@ create table public.inventory_items (
   name text not null,
   category text not null check (category in ('Tabla', 'SUP', 'Traje', 'Boya', 'Chaleco', 'Material')),
   size text not null default '',
-  status text not null default 'disponible' check (status in ('disponible', 'en_reparacion', 'baja')),
+  status text not null default 'disponible' check (status in ('disponible', 'secando', 'en_reparacion', 'baja')),
   condition text not null default 'Bueno' check (condition in ('Nuevo', 'Bueno', 'Regular')),
   purchase_date date
 );
@@ -1155,6 +1155,17 @@ begin
 end;
 $$;
 
+create or replace function public.set_item_drying(p_item_id uuid, p_drying boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform public._require('coordinacion', 'equipo');
+  update public.inventory_items set status = case when p_drying then 'secando' else 'disponible' end
+    where id = p_item_id and status = case when p_drying then 'disponible' else 'secando' end;
+  if not found then raise exception 'El equipo no tiene un estado válido para cambiar su secado'; end if;
+  if p_drying then perform public._requeue_item(p_item_id, null); end if;
+end;
+$$;
+
 create or replace function public.retire_item(p_item_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -1383,6 +1394,8 @@ begin
     )) into v_result;
   elsif p_type = 'repair_damage' then
     perform public.repair_damage((p_params->>'p_damage_id')::uuid);
+  elsif p_type = 'set_item_drying' then
+    perform public.set_item_drying((p_params->>'p_item_id')::uuid, (p_params->>'p_drying')::boolean);
   elsif p_type = 'retire_item' then
     perform public.retire_item((p_params->>'p_item_id')::uuid);
   elsif p_type = 'issue_settlement' then
@@ -1435,7 +1448,7 @@ grant execute on function
   public.refund_alert_order(uuid), public.cancel_order(uuid),
   public.set_attendance(uuid, boolean), public.save_crew_hours(uuid, numeric), public.confirm_return(uuid),
   public.close_order(uuid), public.add_movement(uuid, text, text, numeric, text, text, date),
-  public.report_damage(uuid, uuid, text, numeric), public.repair_damage(uuid), public.retire_item(uuid),
+  public.report_damage(uuid, uuid, text, numeric), public.repair_damage(uuid), public.retire_item(uuid), public.set_item_drying(uuid, boolean),
   public.issue_settlement(uuid, text), public.pay_settlement(uuid, text), public.add_settlement_adjustment(uuid, numeric, text),
   public.log_command(uuid, text, text, uuid, text, text, jsonb, jsonb),
   public.propose_change(uuid, text, text, uuid, text, date, text), public.review_change(uuid, boolean, text, integer),
