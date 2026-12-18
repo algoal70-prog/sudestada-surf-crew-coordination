@@ -27,3 +27,5 @@
 - [x] Ejecutar las 73 pruebas automatizadas y el caso integral, aceptación, atomicidad y concurrencia en PostgreSQL 17 aislado.
 - [ ] Verificar el recorrido de la app conectada al proyecto propio con sesiones reales (espera conexión y cuentas sintéticas; la prueba PostgreSQL usa un reemplazo local de Auth).
 - [x] Decidir dónde guardar los datos: esperar el Supabase propio, sin activar Lovable Cloud; mantener la demo con datos sintéticos.
+
+- [x] Documentar la conexión futura al Supabase propio, separando preparación, activación, accesos sintéticos y verificación, sin activar Cloud ni salir de demo.

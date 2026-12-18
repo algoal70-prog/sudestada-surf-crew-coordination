@@ -22,27 +22,11 @@ Sin variables de entorno abre en **modo demo**, con datos locales y selector de 
 
 ## Conectar un proyecto gratuito propio de Supabase
 
-1. Creá un proyecto en Supabase y abrí **SQL Editor**.
-2. Ejecutá completo `database/schema.sql`. Crea tablas, grants, RLS, triggers y procedimientos atómicos.
-3. En **Authentication → Providers → Email**, habilitá email y contraseña.
-4. Creá los usuarios desde **Authentication → Users**. El trigger crea su perfil con rol `responsable` por defecto.
-5. Cambiá tu propio usuario a coordinación, reemplazando el UUID:
+Seguí la [guía paso a paso de conexión](database/CONEXION-SUPABASE.md). Distingue la preparación del proyecto externo de la activación efectiva, e incluye esquema, cuentas sintéticas, roles, vínculos de grupos y profes, variables públicas, prueba móvil con sesiones reales y regreso a demo.
 
-```sql
-update public.user_roles
-set role = 'coordinacion'
-where user_id = 'TU-UUID-DE-AUTH';
-```
+**Por decisión del dueño, esperamos su Supabase propio sin activar Lovable Cloud.** Esta documentación no cambia el modo demo. No cargues valores reales de `VITE_SUPABASE_*` ni conectes el servicio desde Settings hasta decidir iniciar la prueba conectada: la configuración válida cambia automáticamente el modo de la app.
 
-6. Completá nombre, teléfono y especialidad en `profiles`. Para que un profe vea sus jornadas, vinculá su `profiles.id` con `crew_members.profile_id`.
-7. Copiá `.env.example` como `.env.local` y cargá la URL y la clave pública `anon`/`publishable` desde **Settings → API**. Nunca uses `service_role` en variables `VITE_`.
-
-```sh
-cp .env.example .env.local
-bun run dev
-```
-
-La aplicación usa Supabase Auth y el rol almacenado en `user_roles`; los datos personales están en `profiles`. Las políticas RLS aplican la visibilidad de cada rol. Los cobros no tienen UPDATE ni DELETE: las correcciones se cargan como ajustes.
+El catálogo SQL no importa las órdenes ni el historial de la demo. Los scripts de pruebas PostgreSQL y `local-auth-stub.sql` no deben ejecutarse en Supabase gestionado.
 
 ## Reglas de cuadrilla
 
