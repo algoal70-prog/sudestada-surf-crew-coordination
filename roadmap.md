@@ -26,3 +26,4 @@
 - [x] Comprobar solicitudes de colegio, empresa y egresados y cupo efectivo del sábado.
 - [x] Ejecutar las 73 pruebas automatizadas y el caso integral, aceptación, atomicidad y concurrencia en PostgreSQL 17 aislado.
 - [ ] Verificar el recorrido de la app conectada al proyecto propio con sesiones reales (espera conexión y cuentas sintéticas; la prueba PostgreSQL usa un reemplazo local de Auth).
+- [ ] Decidir dónde guardar los datos (Lovable Cloud ahora o esperar el Supabase propio) y aplicar ahí el esquema con datos sintéticos (espera respuesta del dueño).
