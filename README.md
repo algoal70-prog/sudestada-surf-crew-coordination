@@ -67,3 +67,13 @@ Las pruebas cubren proporciones, guardavidas, habilitación de aguas abiertas, p
 Para una verificación de base real, `database/acceptance-test.sql` recorre el flujo completo y RLS; `database/atomicity-test.sql` prueba rollback e idempotencia, y `concurrency-session.sql` permite lanzar dos sesiones que compiten por el último recurso antes de `concurrency-verify.sql`. Todos usan Postgres con `local-auth-stub.sql`, sin sustituir la validación pendiente contra el proyecto Supabase del dueño.
 
 La arquitectura y el recorrido operativo están documentados en `ARCHITECTURE.md`.
+
+
+## Verificación del caso de enero
+
+- 73 pruebas automatizadas aprobadas, incluido `src/test/caso-enero.test.ts` y las pruebas de secado y accesos.
+- Recorrido real de la demo a 360 px: solicitudes enviadas por los responsables de colegio, empresa y egresados; lista de 26; versión 2; seña; 52 unidades y 5 profes + 2 guardavidas; alerta por viento; propuesta de fecha alternativa revisada por coordinación; cada miembro guarda sus propias horas; traje roto; devolución; cierre; liquidación.
+- En esa prueba había dos clases individuales reservadas para A/B el 12 de enero, y 14 de los 28 trajes M secándose. El colegio pudo confirmar con una distribución sintética de 8 S, 10 M y 8 L; las medidas se generaron con los pesos de la lista, no se cambió ningún talle para forzar la confirmación.
+- Empresa: 14 personas el 14 de enero a la tarde. Egresados: 12 personas de prueba el sábado 9 de enero a la tarde. Ambos se confirmaron con reservas reales de la demo; una solicitud sola no demuestra disponibilidad.
+- `database/caso-integral-test.sql` aprobó sobre PostgreSQL 17 aislado: tres solicitudes, permisos de responsables, secado sin daño, clases individuales, confirmación, reprogramación, siete usuarios cargando sus propias horas y rechazando horas ajenas, cierre y siete liquidaciones que concilian con $260.000 de cuadrilla. También pasaron aceptación, atomicidad y dos sesiones concurrentes.
+- **Pendiente:** la app sigue en demo. PostgreSQL usa `local-auth-stub.sql` como reemplazo del proveedor de acceso; no prueba Supabase Auth ni la comunicación navegador/RPC del proyecto del dueño. No se considera plenamente operativo hasta ejecutar ese último recorrido conectado.

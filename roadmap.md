@@ -20,8 +20,9 @@
 - [x] Verificar a 360 px el sitio público, el portal del responsable y la jornada del profe, además del caso de dominio con reintento.
 - [x] Aplicar tono en voseo para grupos, mensajes con acción sugerida y lectura operativa diferenciada para equipo y cuadrilla.
 
-- [ ] Asociar accesos a los cinco profes del colegio sin alterar las clases individuales reservadas.
-- [ ] Diferenciar material secándose de material averiado y probar su disponibilidad.
-- [ ] Repetir el recorrido móvil con la carga de horas desde cada acceso individual.
-- [ ] Comprobar solicitudes de colegio, empresa y egresados y cupo efectivo del sábado.
-- [ ] Ejecutar las pruebas automatizadas actualizadas y la prueba integral contra una base real.
+- [x] Asociar accesos a los cinco profes del colegio sin alterar las clases individuales reservadas.
+- [x] Diferenciar material secándose de material averiado y probar su disponibilidad.
+- [x] Repetir el recorrido móvil con la carga de horas desde cada acceso individual.
+- [x] Comprobar solicitudes de colegio, empresa y egresados y cupo efectivo del sábado.
+- [x] Ejecutar las 73 pruebas automatizadas y el caso integral, aceptación, atomicidad y concurrencia en PostgreSQL 17 aislado.
+- [ ] Verificar el recorrido de la app conectada al proyecto propio con sesiones reales (espera conexión y cuentas sintéticas; la prueba PostgreSQL usa un reemplazo local de Auth).
