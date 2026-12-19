@@ -29,3 +29,6 @@
 - [x] Decidir dónde guardar los datos: esperar el Supabase propio, sin activar Lovable Cloud; mantener la demo con datos sintéticos.
 
 - [x] Documentar la conexión futura al Supabase propio, separando preparación, activación, accesos sintéticos y verificación, sin activar Cloud ni salir de demo.
+
+- [ ] Conectar el dominio existente de Sudestada (espera nombre exacto del dueño y confirmación en la tarjeta de conexión).
+- [ ] Verificar o configurar la sincronización GitHub desde la interfaz de Lovable para el repositorio indicado por el dueño (espera confirmar el vínculo actual; el agente no puede consultar ni configurar Git sync).
