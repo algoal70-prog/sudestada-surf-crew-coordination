@@ -32,3 +32,6 @@
 
 - [ ] Conectar el dominio existente de Sudestada (espera nombre exacto del dueño y confirmación en la tarjeta de conexión).
 - [ ] Verificar o configurar la sincronización GitHub desde la interfaz de Lovable para el repositorio indicado por el dueño (espera confirmar el vínculo actual; el agente no puede consultar ni configurar Git sync).
+
+- [x] Revisar el aviso «No hay ninguna copia de seguridad guardada para esta rama» al restaurar trabajo: el proyecto en Lovable está completo y no hay trabajo reemplazado que recuperar.
+- [ ] Guardar GITHUB_REVIEW_TOKEN como clave secreta del proyecto (espera que el dueño lo cargue en el formulario seguro).
