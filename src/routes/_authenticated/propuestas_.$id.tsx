@@ -1,3 +1,4 @@
+import { TestPaymentDialog } from "@/components/app/test-payment-dialog";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, MessageSquareWarning, Send, ShieldCheck, Users, Waves } from "lucide-react";
@@ -103,12 +104,13 @@ function ProposalDetailPage() {
               {coordination && status === "solicitud" ? <Button onClick={() => void act(() => sendBudget(id), "Presupuesto enviado: vence en 7 días")} className="w-full rounded-xl"><Send className="size-4" /> Enviar presupuesto</Button> : null}
               {status === "presupuestada" ? <Button onClick={() => void act(() => approveProposal(id), "Presupuesto aprobado: falta la seña")} className="w-full rounded-xl"><Check className="size-4" /> Aprobar presupuesto</Button> : null}
               {coordination && status === "aprobada_sin_sena" && !depositBlocker ? <DepositDialog proposal={proposal} /> : null}
+              <TestPaymentDialog target={{ proposalId: proposal.id }} />
               {["presupuestada", "aprobada_sin_sena"].includes(status) ? <ChangesDialog proposal={proposal} /> : null}
               {coordination && !frozen && status !== "solicitud" ? <NewProposalDialog base={proposal} /> : null}
               {order ? <Button asChild className="w-full rounded-xl"><Link to="/ordenes/$id" params={{ id: order.id }}>Ver la orden <ArrowRight className="size-4" /></Link></Button> : null}
               {status === "vencida" ? <p className="text-center text-xs text-muted-foreground">Venció a los 7 días. Para retomarla hace falta una nueva versión.</p> : null}
             </div> : null}
-            <p className="mt-4 text-center text-[10px] leading-relaxed text-muted-foreground">Sin pagos en línea: la seña y los cobros se registran a mano.</p>
+            <p className="mt-4 text-center text-[10px] leading-relaxed text-muted-foreground">Los pagos de prueba no cobran dinero. La seña y los cobros reales se registran a mano.</p>
           </CardContent></Card>
         </div>
       </div>

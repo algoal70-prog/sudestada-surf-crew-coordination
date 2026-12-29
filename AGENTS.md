@@ -39,3 +39,5 @@ use the editor.
 
 - Demo crew access mappings must be hydrated without replaying domain commands or changing existing resource assignments, so adding test logins never consumes capacity again.
 - Drying is an explicit reversible inventory state, separate from damage reports; both rule adapters exclude it from allocations until staff mark the item dry.
+
+- The payment rehearsal is a local, demo-only simulator, not a Stripe integration; keep its ephemeral results separate from domain commands and never let them write orders, reservations or financial movements. This preserves manual collection rules until a real payment provider and persistent database are explicitly approved.

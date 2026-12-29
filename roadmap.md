@@ -35,4 +35,4 @@
 
 - [x] Revisar el aviso «No hay ninguna copia de seguridad guardada para esta rama» al restaurar trabajo: el proyecto en Lovable está completo y no hay trabajo reemplazado que recuperar.
 - [ ] Guardar GITHUB_REVIEW_TOKEN como clave secreta del proyecto (espera que el dueño lo cargue en el formulario seguro).
-- [ ] Cobro en línea de facturas a clientes (espera decisión del dueño: hoy la regla es «sin pagos reales, cobros a mano», y guardar pagos requiere una base de datos conectada).
+- [x] Preparar y comprobar pagos de facturas solo de prueba: aprobación, rechazo, reintento, acceso propio del responsable y saldo efectivo, sin cobros reales, claves API ni cambios en movimientos, reservas o confirmaciones (81 pruebas y recorrido a 360 px).

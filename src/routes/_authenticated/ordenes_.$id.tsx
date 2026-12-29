@@ -1,3 +1,4 @@
+import { TestPaymentDialog } from "@/components/app/test-payment-dialog";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeft, CalendarDays, Check, CheckCircle2, Download, PackageCheck, RefreshCw, Share2, ShieldCheck, Users, Waves, X } from "lucide-react";
@@ -126,6 +127,7 @@ function OrderDetailPage() {
               {coordination || profile.role === "responsable" ? <Card className="py-0 shadow-soft"><CardContent className="p-5"><p className="text-xs text-muted-foreground">Precio congelado con la seña</p><p className="mt-1 font-display text-4xl font-semibold">{currency.format(order.total)}</p>
                 <div className="mt-4 space-y-2 border-t pt-3 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Seña del 40 %</span><span>{currency.format(order.depositAmount)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Cobrado</span><span className="font-semibold text-success">{currency.format(getPaid(order.id, data.movements))}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Saldo</span><span className="font-semibold">{currency.format(balance)}</span></div></div>
                 {coordination ? <div className="mt-4 flex flex-wrap gap-2">{balance > 0 ? <MovementDialog order={order} /> : null}{active && order.kind === "grupo" ? <CancelDialog order={order} /> : null}</div> : null}
+                <TestPaymentDialog target={{ orderId: order.id }} />
               </CardContent></Card> : null}
             </div>
           </div>

@@ -8,7 +8,6 @@ import type { OperationsData } from "@/types";
  */
 export const TEST_CARD_APPROVED = "4242424242424242";
 export const TEST_CARD_DECLINED = "4000000000000002";
-export const TEST_PAYMENTS_KEY = "sudestada-pagos-prueba-v1";
 
 export type PayableKind = "sena" | "saldo";
 
@@ -126,18 +125,4 @@ export function buildTestAttempt(payable: Payable, card: TestCardInput, now: Dat
       createdAt: now.toISOString(),
     },
   };
-}
-
-export function loadTestAttempts(): TestPaymentAttempt[] {
-  try {
-    const saved = window.localStorage.getItem(TEST_PAYMENTS_KEY);
-    const parsed: unknown = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? (parsed as TestPaymentAttempt[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveTestAttempts(attempts: TestPaymentAttempt[]) {
-  window.localStorage.setItem(TEST_PAYMENTS_KEY, JSON.stringify(attempts.slice(0, 50)));
 }
